@@ -5,6 +5,7 @@ import type { TrackerData } from "../../hooks/useTrackerData"
 import { categoryById, fmt, fmt2, type BudgetState, type CategoryId } from "../../lib/budget"
 import { merchantKey, sameDaysCompare, spendByCategory, spendByLabel, spendByMerchant } from "../../lib/insights"
 import { bandOf as labelBand, labelById, type LabelId } from "../../lib/labels"
+import { isUnknown } from "../../lib/needsLook"
 import { isRuleable, setMerchantRule } from "../../lib/rules"
 import { detectRecurring } from "../../lib/recurring"
 import { BANK_UPDATED_EVENT, categoryOf, labelOf, monthKey, monthPace, purchaseDate, setCategoryOverride, type Txn } from "../../lib/transactions"
@@ -158,7 +159,7 @@ export function SpendTab({ data }: Props) {
                               {mOpen ? (
                                 <ul className="divide-y-2 divide-foreground/10">
                                   {rowsFor(m.key, c.category).map((t, k) => (
-                                    <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} onRelabel={relabel} />
+                                    <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} unknown={isUnknown(t, overrides)} onRelabel={relabel} />
                                   ))}
                                 </ul>
                               ) : null}
@@ -203,7 +204,7 @@ export function SpendTab({ data }: Props) {
                     {open ? (
                       <ul className="divide-y-2 divide-foreground/10">
                         {rowsFor(m.key, null).map((t, k) => (
-                          <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} onRelabel={relabel} />
+                          <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} unknown={isUnknown(t, overrides)} onRelabel={relabel} />
                         ))}
                       </ul>
                     ) : null}
@@ -243,7 +244,7 @@ export function SpendTab({ data }: Props) {
                   <p className="font-caption text-caption uppercase text-muted-foreground">One-off</p>
                   <ul className="divide-y-2 divide-foreground/10">
                     {oneOffMonth.map((t, i) => (
-                      <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} onRelabel={relabel} />
+                      <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} unknown={isUnknown(t, overrides)} onRelabel={relabel} />
                     ))}
                   </ul>
                 </div>

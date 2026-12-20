@@ -11,14 +11,17 @@ interface Props {
   t: Txn
   account?: BankAccount
   label: LabelId | null
+  /** True when we can't tell what this was for; the picker is then shown straight away. */
+  unknown: boolean
   onRelabel: (id: string, label: LabelId, applyToMerchant: boolean) => void
 }
 
 const shortDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })
 
 /** A transaction line that expands to show its account and a label picker (optionally applied to the whole merchant). */
-export function TxnRow({ t, account, label, onRelabel }: Props) {
+export function TxnRow({ t, account, label, unknown, onRelabel }: Props) {
   const [open, setOpen] = useState(false)
+  const [changing, setChanging] = useState(false)
   const [applyAll, setApplyAll] = useState(true)
   const merchant = merchantKey(t)
   const canRule = isRuleable(merchant)
@@ -55,6 +58,8 @@ export function TxnRow({ t, account, label, onRelabel }: Props) {
           {t.pfc_detailed ? (
             <p className="font-caption text-caption text-muted-foreground">Bank category: {t.pfc_detailed.replaceAll("_", " ").toLowerCase()}</p>
           ) : null}
+          {unknown || changing ? (
+          <>
           <label className="ds-field">
             <span className="ds-field-label uppercase">What was it for?</span>
             <select
@@ -83,6 +88,12 @@ export function TxnRow({ t, account, label, onRelabel }: Props) {
               Apply to all {merchant}
             </label>
           ) : null}
+          </>
+          ) : (
+            <button type="button" onClick={() => setChanging(true)} className="min-h-[44px] font-caption text-[14px] underline">
+              Wrong label? Change
+            </button>
+          )}
         </div>
       ) : null}
     </li>
