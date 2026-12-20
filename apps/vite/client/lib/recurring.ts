@@ -1,5 +1,5 @@
 import { merchantKey } from "./insights"
-import { categoryOf, type CategoryOverrides, type Txn } from "./transactions"
+import { categoryOf, purchaseDate, type CategoryOverrides, type Txn } from "./transactions"
 
 export interface RecurringGroup {
   key: string
@@ -29,12 +29,12 @@ export function detectRecurring(txs: Txn[], overrides?: CategoryOverrides, now: 
   const recurring: RecurringGroup[] = []
   const oneOff: Txn[] = []
   for (const [key, list] of byKey) {
-    const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date))
+    const sorted = [...list].sort((a, b) => purchaseDate(a).localeCompare(purchaseDate(b)))
     const amounts = sorted.map((t) => Number(t.amount))
     const mean = amounts.reduce((s, a) => s + a, 0) / amounts.length
     let cadence: "weekly" | "monthly" | null = null
     if (sorted.length >= 2 && amounts.every((a) => Math.abs(a - mean) <= mean * 0.15)) {
-      const gaps = sorted.slice(1).map((t, i) => dayNum(t.date) - dayNum(sorted[i].date))
+      const gaps = sorted.slice(1).map((t, i) => dayNum(purchaseDate(t)) - dayNum(purchaseDate(sorted[i])))
       if (gaps.every((g) => g >= 6 && g <= 8)) cadence = "weekly"
       else if (gaps.every((g) => g >= 25 && g <= 35)) cadence = "monthly"
     }
@@ -42,7 +42,7 @@ export function detectRecurring(txs: Txn[], overrides?: CategoryOverrides, now: 
       oneOff.push(...sorted)
       continue
     }
-    const last = sorted[sorted.length - 1].date
+    const last = purchaseDate(sorted[sorted.length - 1])
     const nextExpected = addDays(last, cadence === "weekly" ? 7 : 30)
     if (dayNum(nextExpected) < dayNum(todayIso) - 7) {
       oneOff.push(...sorted)
@@ -59,6 +59,6 @@ export function detectRecurring(txs: Txn[], overrides?: CategoryOverrides, now: 
     })
   }
   recurring.sort((a, b) => b.avgAmount - a.avgAmount)
-  oneOff.sort((a, b) => b.date.localeCompare(a.date))
+  oneOff.sort((a, b) => purchaseDate(b).localeCompare(purchaseDate(a)))
   return { recurring, oneOff }
 }

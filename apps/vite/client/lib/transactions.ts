@@ -12,6 +12,15 @@ export interface Txn {
   pfc_primary: string | null
   pfc_detailed: string | null
   pending: boolean
+  /** When the purchase was actually made; null/absent until synced or when the bank gives none. */
+  authorized_date?: string | null
+  datetime?: string | null
+  pfc_confidence?: string | null
+}
+
+/** The day the purchase was made (authorized), falling back to the posted date. Use for spending; income uses `date`. */
+export function purchaseDate(t: Pick<Txn, "date" | "authorized_date">): string {
+  return t.authorized_date || t.date
 }
 
 /** Plaid personal-finance categories → budget categories. null = not spending (income, transfers). */
@@ -130,7 +139,7 @@ export function actualByCategory(txs: Txn[], month: string, overrides?: Category
   const out = emptyCuts()
   for (const t of txs) {
     const amt = Number(t.amount)
-    if (!(amt > 0) || t.date.slice(0, 7) !== month) continue
+    if (!(amt > 0) || purchaseDate(t).slice(0, 7) !== month) continue
     const cat = categoryOf(t, overrides)
     if (cat) out[cat] += amt
   }
@@ -166,7 +175,7 @@ export async function readTransactions(since: string): Promise<Txn[]> {
   if (!supabase) return []
   const { data, error } = await supabase
     .from("transactions")
-    .select("transaction_id, account_id, date, name, merchant_name, amount, pfc_primary, pfc_detailed, pending")
+    .select("transaction_id, account_id, date, name, merchant_name, amount, pfc_primary, pfc_detailed, pending, authorized_date, datetime, pfc_confidence")
     .gte("date", since)
     .order("date", { ascending: false })
     .limit(5000)

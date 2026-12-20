@@ -23,7 +23,7 @@ function isoDaysAgo(days: number) {
 
 /** One shared read of everything the three tabs need; re-reads whenever bank data changes. */
 export function useTrackerData(userId: string | null) {
-  const txs = useTransactions(90, userId)
+  const txs = useTransactions(180, userId)
   // Owner-tagged so a previous user's lists are never shown under a new user.
   const [bag, setBag] = useState<Bag>({ uid: userId, ...EMPTY_BAG })
   const mine = bag.uid === userId ? bag : { uid: userId, ...EMPTY_BAG }

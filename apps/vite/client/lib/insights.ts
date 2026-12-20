@@ -1,5 +1,5 @@
 import type { CategoryId } from "./budget"
-import { categoryOf, incomeTxns, monthKey, peerApp, type CategoryOverrides, type IncomeEntry, type Txn } from "./transactions"
+import { categoryOf, incomeTxns, monthKey, peerApp, purchaseDate, type CategoryOverrides, type IncomeEntry, type Txn } from "./transactions"
 
 // All-caps brand tokens of up to four letters (CVS, AT&T) stay upper-case; "&" joins letters.
 const BRAND_TOKEN = /^[A-Z]{1,4}(&[A-Z]{1,4})*$/
@@ -41,7 +41,7 @@ function aggregate(txs: Txn[], month: string, overrides?: CategoryOverrides): Me
   const names = new Map<string, Map<string, number>>()
   for (const t of txs) {
     const amt = Number(t.amount)
-    if (!(amt > 0) || t.date.slice(0, 7) !== month) continue
+    if (!(amt > 0) || purchaseDate(t).slice(0, 7) !== month) continue
     const category = categoryOf(t, overrides)
     if (!category) continue
     const key = merchantKey(t)
@@ -52,9 +52,9 @@ function aggregate(txs: Txn[], month: string, overrides?: CategoryOverrides): Me
     if (cur) {
       cur.total += amt
       cur.count += 1
-      if (t.date > cur.last) cur.last = t.date
+      if (purchaseDate(t) > cur.last) cur.last = purchaseDate(t)
     } else {
-      map.set(key, { key, total: amt, count: 1, category, last: t.date, displayName: key })
+      map.set(key, { key, total: amt, count: 1, category, last: purchaseDate(t), displayName: key })
     }
   }
   for (const [key, agg] of map) agg.displayName = pickDisplay(names.get(key)!, key)
@@ -75,7 +75,7 @@ export function spendByCategory(
   const names = new Map<MerchantAgg, Map<string, number>>()
   for (const t of txs) {
     const amt = Number(t.amount)
-    if (!(amt > 0) || t.date.slice(0, 7) !== month) continue
+    if (!(amt > 0) || purchaseDate(t).slice(0, 7) !== month) continue
     const category = categoryOf(t, overrides)
     if (!category) continue
     const key = merchantKey(t)
@@ -85,9 +85,9 @@ export function spendByCategory(
     if (cur) {
       cur.total += amt
       cur.count += 1
-      if (t.date > cur.last) cur.last = t.date
+      if (purchaseDate(t) > cur.last) cur.last = purchaseDate(t)
     } else {
-      cur = { key, total: amt, count: 1, category, last: t.date, displayName: key }
+      cur = { key, total: amt, count: 1, category, last: purchaseDate(t), displayName: key }
       m.set(key, cur)
     }
     const nm = names.get(cur) ?? new Map<string, number>()
@@ -113,8 +113,9 @@ export function sameDaysCompare(txs: Txn[], today: Date, pick: (t: Txn) => numbe
   let thisMonth = 0
   let lastMonthToDate = 0
   for (const t of txs) {
-    const day = Number(t.date.slice(8, 10))
-    const mk = t.date.slice(0, 7)
+    const pd = purchaseDate(t)
+    const day = Number(pd.slice(8, 10))
+    const mk = pd.slice(0, 7)
     if (mk === thisKey && day <= thisCap) thisMonth += pick(t)
     else if (mk === lastKey && day <= lastCap) lastMonthToDate += pick(t)
   }

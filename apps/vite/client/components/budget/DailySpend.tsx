@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight, Receipt } from "lucide-react"
 import { cn } from "@vibe/ui"
 import { categoryById, fmt, fmt2, type CategoryId } from "../../lib/budget"
-import { categoryOf, type CategoryOverrides, type Txn } from "../../lib/transactions"
+import { categoryOf, purchaseDate, type CategoryOverrides, type Txn } from "../../lib/transactions"
 
 type View = "day" | "week" | "month"
 
@@ -19,7 +19,7 @@ const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
 /** Real spend for one date, its category breakdown, and the transactions themselves. */
 function spendOn(txs: Txn[], date: Date, overrides: CategoryOverrides) {
   const key = iso(date)
-  const rows = txs.filter((t) => t.date === key)
+  const rows = txs.filter((t) => purchaseDate(t) === key)
   const spends = rows
     .map((t) => ({ t, amt: Number(t.amount), cat: categoryOf(t, overrides) }))
     .filter((r) => r.amt > 0 && r.cat)

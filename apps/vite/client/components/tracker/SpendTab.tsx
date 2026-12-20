@@ -5,7 +5,7 @@ import type { TrackerData } from "../../hooks/useTrackerData"
 import { categoryById, fmt, fmt2, type BudgetState, type CategoryId } from "../../lib/budget"
 import { merchantKey, sameDaysCompare, spendByCategory, spendByMerchant } from "../../lib/insights"
 import { detectRecurring } from "../../lib/recurring"
-import { BANK_UPDATED_EVENT, categoryOf, monthKey, monthPace, setCategoryOverride, type Txn } from "../../lib/transactions"
+import { BANK_UPDATED_EVENT, categoryOf, monthKey, monthPace, purchaseDate, setCategoryOverride, type Txn } from "../../lib/transactions"
 import { DailySpend } from "../budget/DailySpend"
 import { ProgressBar } from "../budget/fields"
 import { LensTiles } from "./LensTiles"
@@ -56,13 +56,13 @@ export function SpendTab({ data }: Props) {
   const byMerchant = spendByMerchant(txs, month, overrides)
   const monthTotal = byCategory.reduce((s, c) => s + c.total, 0)
   const { recurring, oneOff } = detectRecurring(txs, overrides)
-  const oneOffMonth = oneOff.filter((t) => t.date.slice(0, 7) === month)
+  const oneOffMonth = oneOff.filter((t) => purchaseDate(t).slice(0, 7) === month)
 
   const recategorise = (id: string, c: CategoryId) => {
     void setCategoryOverride(id, c).then(() => window.dispatchEvent(new Event(BANK_UPDATED_EVENT))).catch(() => {})
   }
   const rowsFor = (key: string, category: CategoryId | null): Txn[] =>
-    txs.filter((t) => t.date.slice(0, 7) === month && Number(t.amount) > 0 && merchantKey(t) === key && (category === null ? categoryOf(t, overrides) !== null : categoryOf(t, overrides) === category))
+    txs.filter((t) => purchaseDate(t).slice(0, 7) === month && Number(t.amount) > 0 && merchantKey(t) === key && (category === null ? categoryOf(t, overrides) !== null : categoryOf(t, overrides) === category))
 
   return (
     <div className="space-y-ds-md">
