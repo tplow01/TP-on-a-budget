@@ -12,6 +12,7 @@ import { BANK_UPDATED_EVENT, categoryOf, labelOf, monthKey, monthPace, purchaseD
 import { DailySpend } from "../budget/DailySpend"
 import { ProgressBar } from "../budget/fields"
 import { LensTiles } from "./LensTiles"
+import { NeedsALook } from "./NeedsALook"
 import { TxnRow } from "./TxnRow"
 
 interface Props {
@@ -90,6 +91,8 @@ export function SpendTab({ data }: Props) {
           <p className="font-caption text-caption text-muted-foreground">On pace for {fmt(projected)} this month</p>
         </div>
       </section>
+
+      <NeedsALook txs={txs} overrides={overrides} onRelabel={relabel} />
 
       <DailySpend txs={txs} overrides={overrides} />
 

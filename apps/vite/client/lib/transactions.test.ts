@@ -87,6 +87,12 @@ describe("label resolution", () => {
   it("income is not spending", () => {
     expect(labelOf(tx({ pfc_primary: "INCOME", amount: -100 }))).toBeNull()
   })
+  it("an unrecognised stored override value is ignored rather than crashing", () => {
+    const t = tx({ pfc_primary: "FOOD_AND_DRINK", pfc_detailed: "FOOD_AND_DRINK_COFFEE" })
+    const bad = { [t.transaction_id]: "not-a-thing" } as never
+    expect(labelOf(t, bad)).toBe("coffee")
+    expect(categoryOf(t, bad)).toBe("food")
+  })
   it("keeps the same bands as before for rent and utilities", () => {
     expect(categoryOf(tx({ pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_RENT" }))).toBe("fixed")
     expect(categoryOf(tx({ pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_WATER" }))).toBe("variable")

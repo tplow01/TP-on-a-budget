@@ -45,6 +45,7 @@ export function labelOf(t: Pick<Txn, "transaction_id" | "pfc_primary" | "pfc_det
   const o = overrides?.[t.transaction_id]
   if (!o) return base
   if (isLabelId(o)) return o
+  if (!(o in BAND_DEFAULT_LABEL)) return base // stale or unknown stored value: ignore it
   // Legacy band-level override: keep Plaid's label when it already sits in that band.
   return base && bandOf(base) === o ? base : BAND_DEFAULT_LABEL[o]
 }
