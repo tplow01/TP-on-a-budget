@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTransactions } from "./useTransactions"
 import { BANK_UPDATED_EVENT, readCategoryOverrides, type CategoryOverrides } from "../lib/transactions"
+import { readMerchantRules, withRules, type MerchantRules } from "../lib/rules"
 import { readSavedAccounts, type BankAccount } from "../lib/plaid"
 import { readManualAccounts, readSnapshots, type ManualAccount, type Snapshot } from "../lib/networth"
 
@@ -8,13 +9,14 @@ const SNAPSHOT_DAYS = 90
 
 interface Bag {
   uid: string | null
-  overrides: CategoryOverrides
+  perTxn: CategoryOverrides
+  rules: MerchantRules
   accounts: BankAccount[]
   manual: ManualAccount[]
   snapshots: Snapshot[]
   loaded: boolean
 }
-const EMPTY_BAG = { overrides: {} as CategoryOverrides, accounts: [] as BankAccount[], manual: [] as ManualAccount[], snapshots: [] as Snapshot[], loaded: false }
+const EMPTY_BAG = { perTxn: {} as CategoryOverrides, rules: {} as MerchantRules, accounts: [] as BankAccount[], manual: [] as ManualAccount[], snapshots: [] as Snapshot[], loaded: false }
 
 function isoDaysAgo(days: number) {
   const d = new Date(Date.now() - days * 86400000)
@@ -27,7 +29,9 @@ export function useTrackerData(userId: string | null) {
   // Owner-tagged so a previous user's lists are never shown under a new user.
   const [bag, setBag] = useState<Bag>({ uid: userId, ...EMPTY_BAG })
   const mine = bag.uid === userId ? bag : { uid: userId, ...EMPTY_BAG }
-  const { overrides, accounts, manual, snapshots } = mine
+  const { perTxn, rules, accounts, manual, snapshots } = mine
+  // Merchant rules folded into the per-transaction map, so every existing categoryOf(t, overrides) call just works.
+  const overrides = useMemo(() => withRules(txs ?? [], perTxn, rules), [txs, perTxn, rules])
   const loaded = !userId || mine.loaded
   const reload = useCallback(() => window.dispatchEvent(new Event(BANK_UPDATED_EVENT)), [])
 
@@ -41,11 +45,12 @@ export function useTrackerData(userId: string | null) {
     const load = () => {
       void Promise.all([
         readCategoryOverrides(),
+        readMerchantRules(),
         readSavedAccounts(),
         readManualAccounts(),
         readSnapshots(isoDaysAgo(SNAPSHOT_DAYS)),
-      ]).then(([overrides, accounts, manual, snapshots]) => {
-        if (live) setBag({ uid: userId, overrides, accounts, manual, snapshots, loaded: true })
+      ]).then(([perTxn, rules, accounts, manual, snapshots]) => {
+        if (live) setBag({ uid: userId, perTxn, rules, accounts, manual, snapshots, loaded: true })
       })
     }
     load()
@@ -56,7 +61,7 @@ export function useTrackerData(userId: string | null) {
     }
   }, [userId])
 
-  return { txs, overrides, accounts, manual, snapshots, loaded, reload }
+  return { txs, overrides, rules, accounts, manual, snapshots, loaded, reload }
 }
 
 export type TrackerData = ReturnType<typeof useTrackerData>
