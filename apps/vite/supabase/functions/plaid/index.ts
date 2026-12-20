@@ -99,6 +99,9 @@ async function syncTransactions(userId: string, itemId: string, accessToken: str
         pfc_primary: t.personal_finance_category?.primary ?? null,
         pfc_detailed: t.personal_finance_category?.detailed ?? null,
         pending: t.pending,
+        authorized_date: t.authorized_date ?? null,
+        datetime: t.datetime ?? t.authorized_datetime ?? null,
+        pfc_confidence: t.personal_finance_category?.confidence_level ?? null,
       }))
       for (let i = 0; i < rows.length; i += 500) {
         const { error } = await admin.from("transactions").upsert(rows.slice(i, i + 500), { onConflict: "transaction_id" })
