@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { actualByCategory, incomeTxns, purchaseDate, type Txn } from "./transactions"
+import { actualByCategory, categoryOf, incomeTxns, labelOf, purchaseDate, type Txn } from "./transactions"
 import { sameDaysCompare } from "./insights"
 import { detectRecurring } from "./recurring"
 
@@ -50,5 +50,45 @@ describe("purchase-date bucketing", () => {
     const txs = [mk("2026-10-10", "2026-10-31"), mk("2026-11-10", "2026-11-06")]
     const r = detectRecurring(txs, undefined, new Date(2026, 10, 13))
     expect(r.recurring.map((g) => g.cadence)).not.toContain("monthly")
+  })
+})
+
+describe("label resolution", () => {
+  const coffee = () => tx({ pfc_primary: "FOOD_AND_DRINK", pfc_detailed: "FOOD_AND_DRINK_COFFEE" })
+  it("a per-transaction label override beats the Plaid label", () => {
+    const t = coffee()
+    expect(labelOf(t, { [t.transaction_id]: "groceries" })).toBe("groceries")
+    expect(categoryOf(t, { [t.transaction_id]: "groceries" })).toBe("food")
+  })
+  it("a legacy band override keeps the Plaid label when it belongs to that band", () => {
+    const t = coffee()
+    expect(labelOf(t, { [t.transaction_id]: "food" })).toBe("coffee")
+  })
+  it("a legacy band override in another band resolves to that band's default label", () => {
+    const t = coffee()
+    expect(labelOf(t, { [t.transaction_id]: "health" })).toBe("personal_care")
+    expect(categoryOf(t, { [t.transaction_id]: "health" })).toBe("health")
+  })
+  it("a credit-card payment is not spending even with no override", () => {
+    const t = tx({ pfc_primary: "LOAN_PAYMENTS", pfc_detailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" })
+    expect(labelOf(t)).toBeNull()
+    expect(categoryOf(t)).toBeNull()
+  })
+  it("sending money via Venmo is sent_to_people in the transfers band", () => {
+    const t = tx({ pfc_primary: "TRANSFER_OUT", name: "VENMO PAYMENT" })
+    expect(labelOf(t)).toBe("sent_to_people")
+    expect(categoryOf(t)).toBe("transfers")
+  })
+  it("an unknown primary is unsorted in the buffer band", () => {
+    const t = tx({ pfc_primary: "SOMETHING_NEW" })
+    expect(labelOf(t)).toBe("unsorted")
+    expect(categoryOf(t)).toBe("buffer")
+  })
+  it("income is not spending", () => {
+    expect(labelOf(tx({ pfc_primary: "INCOME", amount: -100 }))).toBeNull()
+  })
+  it("keeps the same bands as before for rent and utilities", () => {
+    expect(categoryOf(tx({ pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_RENT" }))).toBe("fixed")
+    expect(categoryOf(tx({ pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_WATER" }))).toBe("variable")
   })
 })

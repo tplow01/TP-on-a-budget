@@ -1,5 +1,6 @@
 import { supabase } from "./supabase"
 import { emptyCuts, type CategoryId } from "./budget"
+import { BAND_DEFAULT_LABEL, bandOf, isLabelId, plaidLabel, type LabelId } from "./labels"
 
 /** A bank transaction synced by the plaid Edge Function. Positive amount = money out. */
 export interface Txn {
@@ -23,59 +24,35 @@ export function purchaseDate(t: Pick<Txn, "date" | "authorized_date">): string {
   return t.authorized_date || t.date
 }
 
-/** Plaid personal-finance categories → budget categories. null = not spending (income, transfers). */
-const PRIMARY_MAP: Record<string, CategoryId | null> = {
-  INCOME: null,
-  TRANSFER_IN: null,
-  TRANSFER_OUT: null,
-  RENT_AND_UTILITIES: "variable", // overridden to "fixed" for rent/mortgage itself, see DETAIL_MAP
-  LOAN_PAYMENTS: "fixed",
-  BANK_FEES: "fixed",
-  GOVERNMENT_AND_NON_PROFIT: "fixed",
-  FOOD_AND_DRINK: "food",
-  MEDICAL: "health",
-  PERSONAL_CARE: "health",
-  ENTERTAINMENT: "lifestyle",
-  TRAVEL: "lifestyle",
-  TRANSPORTATION: "lifestyle",
-  GENERAL_MERCHANDISE: "lifestyle",
-  GENERAL_SERVICES: "lifestyle",
-  HOME_IMPROVEMENT: "lifestyle",
-}
-
-/** Only rent/mortgage itself is a fixed amount every time — PG&E, water, wifi,
- * phone etc. are billed under the same Plaid primary category but the amount
- * changes month to month, so they belong in "variable" instead. */
-const DETAIL_MAP: Record<string, CategoryId> = {
-  RENT_AND_UTILITIES_RENT: "fixed",
-  RENT_AND_UTILITIES_MORTGAGE: "fixed",
-}
-
 /** Plaid files Zelle/Venmo/Cash App/PayPal payments under the generic
  * TRANSFER_IN/TRANSFER_OUT categories it also uses for moving your own money
  * between your own accounts — it can't tell the two apart. We can, roughly,
  * by looking for the app's name in the description. */
-const PEER_APPS = ["venmo", "zelle", "cash app", "cashapp", "paypal"]
+export const PEER_APPS = ["venmo", "zelle", "cash app", "cashapp", "paypal"]
 export function peerApp(t: Pick<Txn, "name" | "merchant_name">): string | null {
   const hay = `${t.merchant_name ?? ""} ${t.name ?? ""}`.toLowerCase()
   return PEER_APPS.find((app) => hay.includes(app)) ?? null
 }
 
-/** Per-transaction category the user picked by hand, overriding the automatic
- * guess below — keyed by transaction_id. */
-export type CategoryOverrides = Record<string, CategoryId>
+/** Per-transaction answer the user picked by hand (a label, or a legacy band id), overriding the automatic guess.
+ * Merchant rules are merged in at load time (see lib/rules.ts), so everything downstream sees one map. */
+export type CategoryOverrides = Record<string, CategoryId | LabelId>
 
+/** What this purchase was for, or null when it is not spending (income, transfers, card payments). */
+export function labelOf(t: Pick<Txn, "transaction_id" | "pfc_primary" | "pfc_detailed" | "name" | "merchant_name">, overrides?: CategoryOverrides): LabelId | null {
+  // Sending someone money via Venmo/Zelle etc. is real spending even though Plaid calls it a transfer.
+  const base = plaidLabel(t) ?? (t.pfc_primary === "TRANSFER_OUT" && peerApp(t) ? "sent_to_people" : null)
+  const o = overrides?.[t.transaction_id]
+  if (!o) return base
+  if (isLabelId(o)) return o
+  // Legacy band-level override: keep Plaid's label when it already sits in that band.
+  return base && bandOf(base) === o ? base : BAND_DEFAULT_LABEL[o]
+}
+
+/** The Monopoly band this purchase rolls up into, or null when it is not spending. */
 export function categoryOf(t: Pick<Txn, "transaction_id" | "pfc_primary" | "pfc_detailed" | "name" | "merchant_name">, overrides?: CategoryOverrides): CategoryId | null {
-  if (overrides?.[t.transaction_id]) return overrides[t.transaction_id]
-  // Paying off a card isn't new spending — the card purchases already count.
-  if (t.pfc_detailed === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT") return null
-  if (t.pfc_detailed && t.pfc_detailed in DETAIL_MAP) return DETAIL_MAP[t.pfc_detailed]
-  const p = t.pfc_primary ?? "OTHER"
-  // Sending someone money via Venmo/Zelle etc. is real spending even though
-  // Plaid calls it a transfer — we just don't know what it was for until the
-  // user tells us, so it starts in its own category rather than "buffer".
-  if (p === "TRANSFER_OUT" && peerApp(t)) return "transfers"
-  return p in PRIMARY_MAP ? PRIMARY_MAP[p] : "buffer"
+  const label = labelOf(t, overrides)
+  return label ? bandOf(label) : null
 }
 
 /** Read this user's saved category overrides, keyed by transaction_id. */
@@ -83,11 +60,11 @@ export async function readCategoryOverrides(): Promise<CategoryOverrides> {
   if (!supabase) return {}
   const { data, error } = await supabase.from("transaction_categories").select("transaction_id, category")
   if (error) return {}
-  return Object.fromEntries((data ?? []).map((r) => [r.transaction_id, r.category as CategoryId]))
+  return Object.fromEntries((data ?? []).map((r) => [r.transaction_id, r.category as CategoryId | LabelId]))
 }
 
 /** Save (or clear, with category null) the user's manual category for one transaction. */
-export async function setCategoryOverride(transactionId: string, category: CategoryId | null): Promise<void> {
+export async function setCategoryOverride(transactionId: string, category: CategoryId | LabelId | null): Promise<void> {
   if (!supabase) return
   if (category === null) {
     await supabase.from("transaction_categories").delete().eq("transaction_id", transactionId)
