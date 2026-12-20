@@ -1,20 +1,8 @@
 import type { CategoryId } from "./budget"
 import { categoryOf, incomeTxns, monthKey, peerApp, purchaseDate, type CategoryOverrides, type IncomeEntry, type Txn } from "./transactions"
 
-// All-caps brand tokens of up to four letters (CVS, AT&T) stay upper-case; "&" joins letters.
-const BRAND_TOKEN = /^[A-Z]{1,4}(&[A-Z]{1,4})*$/
-const titleCase = (s: string) =>
-  s.replace(/\w\S*/g, (w) => (BRAND_TOKEN.test(w) ? w : w[0].toUpperCase() + w.slice(1).toLowerCase()))
-
-/** Stable merchant label: merchant_name ?? name, title-cased, store numbers stripped. */
-export function merchantKey(t: Pick<Txn, "merchant_name" | "name">): string {
-  const raw = (t.merchant_name || t.name || "").trim()
-  const cleaned = raw
-    .replace(/\s*#\s*\d+.*$/, "")
-    .replace(/\s+\d+$/, "")
-    .trim()
-  return titleCase(cleaned || raw) || "Unknown"
-}
+export { merchantKey } from "./merchant"
+import { merchantKey } from "./merchant"
 
 export interface MerchantAgg {
   key: string
