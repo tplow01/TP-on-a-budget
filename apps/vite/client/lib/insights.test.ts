@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Txn } from "./transactions"
-import { incomeBySource, incomePattern, merchantKey, sameDaysCompare, spendByCategory, spendByMerchant } from "./insights"
+import { incomeBySource, incomePattern, merchantKey, sameDaysCompare, spendByCategory, spendByLabel, spendByMerchant } from "./insights"
 
 let n = 0
 const tx = (o: Partial<Txn>): Txn => ({
@@ -99,5 +99,25 @@ describe("incomePattern", () => {
     expect(r.avgGapDays).toBe(14.5)
     expect(r.avgAmount).toBe(1000)
     expect(r.last!.date).toBe(day(29))
+  })
+})
+
+describe("spendByLabel", () => {
+  const coffee = { pfc_primary: "FOOD_AND_DRINK", pfc_detailed: "FOOD_AND_DRINK_COFFEE" }
+  const groc = { pfc_primary: "FOOD_AND_DRINK", pfc_detailed: "FOOD_AND_DRINK_GROCERIES" }
+  it("groups by label and sorts by total", () => {
+    const txs = [tx({ ...coffee, amount: 5 }), tx({ ...coffee, amount: 6 }), tx({ ...groc, amount: 50 })]
+    expect(spendByLabel(txs, "2028-03")).toEqual([
+      { label: "groceries", total: 50, count: 1 },
+      { label: "coffee", total: 11, count: 2 },
+    ])
+  })
+  it("ignores refunds and card payments", () => {
+    const txs = [
+      tx({ ...coffee, amount: -5 }),
+      tx({ pfc_primary: "LOAN_PAYMENTS", pfc_detailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT", amount: 300 }),
+      tx({ ...coffee, amount: 4 }),
+    ]
+    expect(spendByLabel(txs, "2028-03")).toEqual([{ label: "coffee", total: 4, count: 1 }])
   })
 })

@@ -1,4 +1,6 @@
 import type { CategoryId } from "./budget"
+import { labelOf } from "./transactions"
+import type { LabelId } from "./labels"
 import { categoryOf, incomeTxns, monthKey, peerApp, purchaseDate, type CategoryOverrides, type IncomeEntry, type Txn } from "./transactions"
 
 export { merchantKey } from "./merchant"
@@ -51,6 +53,22 @@ function aggregate(txs: Txn[], month: string, overrides?: CategoryOverrides): Me
 
 export function spendByMerchant(txs: Txn[], month: string, overrides?: CategoryOverrides): MerchantAgg[] {
   return aggregate(txs, month, overrides)
+}
+
+/** Spend for one calendar month (by purchase date) grouped by what it was for, biggest first. */
+export function spendByLabel(txs: Txn[], month: string, overrides?: CategoryOverrides): Array<{ label: LabelId; total: number; count: number }> {
+  const out = new Map<LabelId, { label: LabelId; total: number; count: number }>()
+  for (const t of txs) {
+    const amt = Number(t.amount)
+    if (!(amt > 0) || purchaseDate(t).slice(0, 7) !== month) continue
+    const label = labelOf(t, overrides)
+    if (!label) continue
+    const cur = out.get(label) ?? { label, total: 0, count: 0 }
+    cur.total += amt
+    cur.count += 1
+    out.set(label, cur)
+  }
+  return [...out.values()].sort((a, b) => b.total - a.total)
 }
 
 export function spendByCategory(

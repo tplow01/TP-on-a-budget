@@ -3,9 +3,11 @@ import { ChevronDown } from "lucide-react"
 import type { BudgetActions } from "../../hooks/useBudget"
 import type { TrackerData } from "../../hooks/useTrackerData"
 import { categoryById, fmt, fmt2, type BudgetState, type CategoryId } from "../../lib/budget"
-import { merchantKey, sameDaysCompare, spendByCategory, spendByMerchant } from "../../lib/insights"
+import { merchantKey, sameDaysCompare, spendByCategory, spendByLabel, spendByMerchant } from "../../lib/insights"
+import { bandOf as labelBand, labelById, type LabelId } from "../../lib/labels"
+import { isRuleable, setMerchantRule } from "../../lib/rules"
 import { detectRecurring } from "../../lib/recurring"
-import { BANK_UPDATED_EVENT, categoryOf, monthKey, monthPace, purchaseDate, setCategoryOverride, type Txn } from "../../lib/transactions"
+import { BANK_UPDATED_EVENT, categoryOf, labelOf, monthKey, monthPace, purchaseDate, setCategoryOverride, type Txn } from "../../lib/transactions"
 import { DailySpend } from "../budget/DailySpend"
 import { ProgressBar } from "../budget/fields"
 import { LensTiles } from "./LensTiles"
@@ -58,9 +60,13 @@ export function SpendTab({ data }: Props) {
   const { recurring, oneOff } = detectRecurring(txs, overrides)
   const oneOffMonth = oneOff.filter((t) => purchaseDate(t).slice(0, 7) === month)
 
-  const recategorise = (id: string, c: CategoryId) => {
-    void setCategoryOverride(id, c).then(() => window.dispatchEvent(new Event(BANK_UPDATED_EVENT))).catch(() => {})
+  const relabel = (id: string, label: LabelId, applyToMerchant: boolean) => {
+    const t = txs.find((x) => x.transaction_id === id)
+    const key = t ? merchantKey(t) : ""
+    const save = applyToMerchant && isRuleable(key) ? setMerchantRule(key, label).then(() => setCategoryOverride(id, null)) : setCategoryOverride(id, label)
+    void save.then(() => window.dispatchEvent(new Event(BANK_UPDATED_EVENT))).catch(() => {})
   }
+  const byLabel = spendByLabel(txs, month, overrides)
   const rowsFor = (key: string, category: CategoryId | null): Txn[] =>
     txs.filter((t) => purchaseDate(t).slice(0, 7) === month && Number(t.amount) > 0 && merchantKey(t) === key && (category === null ? categoryOf(t, overrides) !== null : categoryOf(t, overrides) === category))
 
@@ -120,6 +126,12 @@ export function SpendTab({ data }: Props) {
                       <div className="min-w-0 flex-1 space-y-1">
                         <p className="font-label text-[14px] font-bold uppercase tracking-[0.04em]">{meta.name}</p>
                         <ProgressBar value={monthTotal > 0 ? c.total / monthTotal : 0} band={meta.band} />
+                        <p className="truncate font-caption text-caption text-muted-foreground">
+                          {byLabel
+                            .filter((l) => labelBand(l.label) === c.category)
+                            .map((l) => `${labelById(l.label).name} ${fmt(l.total)}`)
+                            .join(" · ")}
+                        </p>
                       </div>
                       <p className="shrink-0 font-caption text-[15px] font-bold">{fmt(c.total)}</p>
                       <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-aria-expanded:rotate-180" strokeWidth={3} />
@@ -146,7 +158,7 @@ export function SpendTab({ data }: Props) {
                               {mOpen ? (
                                 <ul className="divide-y-2 divide-foreground/10">
                                   {rowsFor(m.key, c.category).map((t, k) => (
-                                    <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} category={categoryOf(t, overrides)} onRecategorise={recategorise} />
+                                    <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} onRelabel={relabel} />
                                   ))}
                                 </ul>
                               ) : null}
@@ -191,7 +203,7 @@ export function SpendTab({ data }: Props) {
                     {open ? (
                       <ul className="divide-y-2 divide-foreground/10">
                         {rowsFor(m.key, null).map((t, k) => (
-                          <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} category={categoryOf(t, overrides)} onRecategorise={recategorise} />
+                          <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} onRelabel={relabel} />
                         ))}
                       </ul>
                     ) : null}
@@ -231,7 +243,7 @@ export function SpendTab({ data }: Props) {
                   <p className="font-caption text-caption uppercase text-muted-foreground">One-off</p>
                   <ul className="divide-y-2 divide-foreground/10">
                     {oneOffMonth.map((t, i) => (
-                      <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} category={categoryOf(t, overrides)} onRecategorise={recategorise} />
+                      <TxnRow key={t.transaction_id} t={t} account={accountById.get(t.account_id)} label={labelOf(t, overrides)} onRelabel={relabel} />
                     ))}
                   </ul>
                 </div>
