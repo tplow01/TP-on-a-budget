@@ -64,16 +64,18 @@ export async function readCategoryOverrides(): Promise<CategoryOverrides> {
   return Object.fromEntries((data ?? []).map((r) => [r.transaction_id, r.category as CategoryId | LabelId]))
 }
 
-/** Save (or clear, with category null) the user's manual category for one transaction. */
+/** Save (or clear, with category null) the user's manual category for one transaction. Throws when it did not save. */
 export async function setCategoryOverride(transactionId: string, category: CategoryId | LabelId | null): Promise<void> {
   if (!supabase) return
   if (category === null) {
-    await supabase.from("transaction_categories").delete().eq("transaction_id", transactionId)
+    const { error } = await supabase.from("transaction_categories").delete().eq("transaction_id", transactionId)
+    if (error) throw error
     return
   }
   const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return
-  await supabase.from("transaction_categories").upsert({ transaction_id: transactionId, user_id: auth.user.id, category }, { onConflict: "transaction_id" })
+  if (!auth.user) throw new Error("Not signed in")
+  const { error } = await supabase.from("transaction_categories").upsert({ transaction_id: transactionId, user_id: auth.user.id, category }, { onConflict: "transaction_id" })
+  if (error) throw error
 }
 
 export interface IncomeEntry {

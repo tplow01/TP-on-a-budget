@@ -88,14 +88,15 @@ export function ManualAccountsSection() {
   }
 
   return (
-    <section className="border-4 border-foreground bg-card">
-      <div className="m-ds-xs border-2 border-foreground bg-warning px-ds-md py-ds-sm text-warning-foreground">
+    <section className="rounded-lg border border-line bg-card">
+      <div aria-hidden="true" className="deed-band bg-warning" />
+      <div className="space-y-ds-xs px-5 pt-5">
         <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Manual accounts</h3>
-        <p className="font-caption text-caption">For balances your bank can't share. Linked accounts stay the main source.</p>
+        <p className="font-body text-caption text-muted-foreground">For balances your bank can't share. Linked accounts stay the main source.</p>
       </div>
-      <div className="space-y-ds-sm p-ds-md">
+      <div className="space-y-ds-md p-5">
         {accounts.map((a, index) => (
-          <div key={a.id} data-index={index} className="space-y-ds-sm border-2 border-foreground p-ds-sm">
+          <div key={a.id} data-index={index} className="space-y-ds-sm border-b border-line-soft pb-ds-md">
             <div className="flex items-center gap-ds-sm">
               <input
                 type="text"
@@ -105,9 +106,9 @@ export function ManualAccountsSection() {
                   const v = e.target.value.trim()
                   if (v && v !== a.name) save(a, { name: v })
                 }}
-                className="min-h-[48px] min-w-0 flex-1 rounded-md border-2 border-foreground bg-card px-ds-sm font-body text-[16px]"
+                className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-line bg-card px-ds-sm font-body text-[16px]"
               />
-              <button type="button" onClick={() => void remove(a.id)} aria-label={`Delete ${a.name}`} className="flex size-12 shrink-0 items-center justify-center rounded-md border-2 border-foreground bg-card active:scale-90">
+              <button type="button" onClick={() => void remove(a.id)} aria-label={`Delete ${a.name}`} className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-line bg-card">
                 <Trash2 className="size-5" strokeWidth={2.5} />
               </button>
             </div>
@@ -116,7 +117,7 @@ export function ManualAccountsSection() {
                 aria-label="Account type"
                 value={a.type}
                 onChange={(e) => save(a, { type: e.target.value as ManualType })}
-                className="min-h-[56px] w-full rounded-md border-2 border-foreground bg-card px-ds-sm font-caption text-[16px]"
+                className="min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-sm font-body text-[16px]"
               >
                 <option value="cash">Cash</option>
                 <option value="investment">Investment</option>
@@ -127,11 +128,11 @@ export function ManualAccountsSection() {
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => void add()} className="ds-button min-h-[56px] w-full border-2 border-dashed border-foreground bg-card">
+        <button type="button" onClick={() => void add()} className="ds-button min-h-[56px] w-full border border-dashed border-line bg-card">
           <Plus className="size-5" strokeWidth={2.5} />
           Add manual account
         </button>
-        {error ? <p className="border-2 border-foreground bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground">{error}</p> : null}
+        {error ? <p className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground">{error}</p> : null}
       </div>
     </section>
   )

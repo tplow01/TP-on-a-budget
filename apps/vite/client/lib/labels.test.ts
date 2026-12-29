@@ -46,3 +46,12 @@ describe("labels", () => {
     expect(plaidLabel(t(null, null))).toBe("unsorted")
   })
 })
+
+describe("known merchants", () => {
+  it("fixes common Plaid misses but leaves income and transfers alone", () => {
+    expect(plaidLabel({ pfc_primary: "GENERAL_MERCHANDISE", pfc_detailed: null, merchant_name: "Whole Foods", name: null })).toBe("groceries")
+    expect(plaidLabel({ pfc_primary: "ENTERTAINMENT", pfc_detailed: null, merchant_name: "Planet Fitness", name: null })).toBe("gym")
+    expect(plaidLabel({ pfc_primary: "TRANSFER_IN", pfc_detailed: null, merchant_name: "Uber", name: null })).toBeNull()
+    expect(plaidLabel({ pfc_primary: "FOOD_AND_DRINK", pfc_detailed: null, merchant_name: "Uber Eats", name: null })).toBe("delivery")
+  })
+})

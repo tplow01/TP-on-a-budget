@@ -1,15 +1,18 @@
-import { useState } from "react"
-import { CATEGORIES, fmt2 } from "../../lib/budget"
-import { LABELS, labelById, type LabelId } from "../../lib/labels"
+import { useRef, useState } from "react"
+import { fmt2 } from "../../lib/budget"
+import { labelById, type LabelId } from "../../lib/labels"
+import { SPEND_GROUPS } from "../../lib/spendGroups"
 import { merchantKey } from "../../lib/merchant"
 import { needsALook } from "../../lib/needsLook"
-import { isRuleable } from "../../lib/rules"
+import { canRuleTxn } from "../../lib/relabel"
+import { LabelIcon } from "../budget/icons"
 import { peerApp, purchaseDate, type CategoryOverrides, type Txn } from "../../lib/transactions"
 
 interface Props {
   txs: Txn[]
   overrides: CategoryOverrides
-  onRelabel: (id: string, label: LabelId, applyToMerchant: boolean) => void
+  /** Resolves true only once the pick is saved. */
+  onRelabel: (id: string, label: LabelId, applyToMerchant: boolean) => Promise<boolean>
 }
 
 const shortDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
@@ -23,41 +26,56 @@ export function NeedsALook({ txs, overrides, onRelabel }: Props) {
   const [more, setMore] = useState<string | null>(null)
   const [applyAll, setApplyAll] = useState<Record<string, boolean>>({})
   const [note, setNote] = useState<string | null>(null)
+  const lastPick = useRef(0)
   const items = needsALook(txs, overrides)
   if (hidden || (items.length === 0 && !note)) return null
 
   const choose = (t: Txn, label: LabelId) => {
     const key = merchantKey(t)
-    const rule = isRuleable(key) && (applyAll[t.transaction_id] ?? true)
-    onRelabel(t.transaction_id, label, rule)
+    const rule = canRuleTxn(t) && (applyAll[t.transaction_id] ?? true)
+    const pick = ++lastPick.current
+    const done = rule ? `✓ ${key} → ${labelById(label).name}. Past and future ${key} charges follow.` : `✓ ${labelById(label).name}.`
     setMore(null)
-    setNote(rule ? `✓ ${key} → ${labelById(label).name}. Past and future ${key} charges follow.` : `✓ ${labelById(label).name}.`)
+    setNote("Saving…")
+    // A failure clears the note; the app-wide alert explains it.
+    void onRelabel(t.transaction_id, label, rule).then((ok) => {
+      if (pick === lastPick.current) setNote(ok ? done : null)
+    })
   }
 
   return (
-    <section className="border-4 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)]">
-      <div className="flex items-center justify-between gap-ds-sm border-b-4 border-foreground bg-accent px-ds-md py-ds-sm text-accent-foreground">
-        <h3 className="font-label text-[13px] font-extrabold uppercase tracking-[0.06em]">Needs a look</h3>
-        <button type="button" onClick={() => setHidden(true)} className="min-h-[44px] font-label text-[11px] font-extrabold uppercase underline">
+    <section className="rounded-lg border border-line bg-card">
+      <div aria-hidden="true" className="deed-band bg-accent" />
+      <div className="flex items-center justify-between gap-ds-sm px-5 pt-ds-sm">
+        <h3 className="flex items-center gap-ds-sm font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">
+          Needs a look
+          {items.length > 0 ? (
+            <span className="flex size-6 items-center justify-center rounded-full bg-muted font-body text-[12px] tracking-normal tabular-nums text-foreground">
+              {items.length}
+              <span className="sr-only"> to sort</span>
+            </span>
+          ) : null}
+        </h3>
+        <button type="button" onClick={() => setHidden(true)} className="min-h-[44px] min-w-[56px] rounded-lg border border-line px-ds-sm font-label text-[12px]">
           Hide
         </button>
       </div>
-      {note ? <p className="px-ds-md py-ds-sm font-body text-[13px] text-muted-foreground">{note}</p> : null}
-      <ul className="divide-y-2 divide-dashed divide-foreground/30">
+      {note ? <p className="px-5 py-ds-sm font-body text-[13px] text-muted-foreground">{note}</p> : null}
+      <ul className="divide-y divide-line-soft pb-ds-sm">
         {items.map((t) => {
           const peer = peerApp(t) !== null
           const key = merchantKey(t)
-          const canRule = isRuleable(key)
+          const canRule = canRuleTxn(t)
           return (
-            <li key={t.transaction_id} className="space-y-ds-xs px-ds-md py-ds-sm">
+            <li key={t.transaction_id} className="space-y-ds-sm px-5 py-ds-md">
               <div className="flex items-start justify-between gap-ds-sm">
                 <span className="block min-w-0">
                   <span className="block truncate font-body text-[14px]">{t.merchant_name || t.name || "Unknown merchant"}</span>
-                  <span className="block font-caption text-caption text-muted-foreground">
+                  <span className="block font-body text-caption text-muted-foreground">
                     {shortDate(purchaseDate(t))} · {peer ? "Sent to a person" : "Unsorted"}
                   </span>
                 </span>
-                <span className="shrink-0 font-label text-[14px] font-bold">{fmt2(Number(t.amount))}</span>
+                <span className="shrink-0 font-caption text-[14px] font-bold">{fmt2(Number(t.amount))}</span>
               </div>
               <div className="flex flex-wrap gap-ds-xs">
                 {(peer ? PEER_CHIPS : UNSORTED_CHIPS).map((l) => (
@@ -65,8 +83,9 @@ export function NeedsALook({ txs, overrides, onRelabel }: Props) {
                     key={l}
                     type="button"
                     onClick={() => choose(t, l)}
-                    className="min-h-[44px] border-2 border-foreground bg-background px-ds-sm font-label text-[11px] font-extrabold uppercase tracking-[0.04em] shadow-[2px_2px_0_0_var(--foreground)]"
+                    className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-line px-ds-sm font-label text-[12px]"
                   >
+                    <LabelIcon label={l} />
                     {labelById(l).name}
                   </button>
                 ))}
@@ -74,7 +93,7 @@ export function NeedsALook({ txs, overrides, onRelabel }: Props) {
                   type="button"
                   aria-expanded={more === t.transaction_id}
                   onClick={() => setMore(more === t.transaction_id ? null : t.transaction_id)}
-                  className="min-h-[44px] border-2 border-foreground bg-card px-ds-sm font-label text-[11px] font-extrabold uppercase tracking-[0.04em] shadow-[2px_2px_0_0_var(--foreground)]"
+                  className="min-h-[44px] rounded-lg border border-line px-ds-sm font-label text-[12px]"
                 >
                   More…
                 </button>
@@ -83,32 +102,29 @@ export function NeedsALook({ txs, overrides, onRelabel }: Props) {
                 <select
                   defaultValue=""
                   onChange={(e) => e.target.value && choose(t, e.target.value as LabelId)}
-                  className="min-h-[48px] w-full rounded-md border-2 border-foreground bg-card px-ds-sm font-caption text-[15px]"
+                  className="min-h-[48px] w-full rounded-lg border border-line bg-card px-ds-sm font-body text-[15px]"
                 >
                   <option value="" disabled>
                     What was it for?
                   </option>
-                  {CATEGORIES.map((c) => {
-                    const labels = LABELS.filter((l) => l.band === c.id && l.id !== "unsorted")
-                    return labels.length ? (
-                      <optgroup key={c.id} label={c.name}>
-                        {labels.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ) : null
-                  })}
+                  {SPEND_GROUPS.map((g) => (
+                    <optgroup key={g.id} label={g.name}>
+                      {g.labels.filter((l) => l !== "unsorted").map((l) => (
+                        <option key={l} value={l}>
+                          {labelById(l).name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
                 </select>
               ) : null}
               {canRule ? (
-                <label className="flex min-h-[44px] items-center gap-ds-xs font-caption text-[14px]">
+                <label className="flex min-h-[44px] items-center gap-ds-xs font-body text-[14px]">
                   <input
                     type="checkbox"
                     checked={applyAll[t.transaction_id] ?? true}
                     onChange={(e) => setApplyAll({ ...applyAll, [t.transaction_id]: e.target.checked })}
-                    className="size-5 border-2 border-foreground"
+                    className="size-5 border border-line"
                   />
                   Apply to all {key}
                 </label>

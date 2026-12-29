@@ -1,33 +1,71 @@
-import { Landmark, Receipt } from "lucide-react"
-import { TycoonIcon } from "./TycoonIcon"
+import { useLayoutEffect, useRef, type ComponentType } from "react"
+import { CarToken } from "./CarToken"
+import { IncomeIcon, SpendIcon, TotalIcon } from "./icons"
 
 export type TabId = "total" | "spend" | "income"
 
+const TABS: Array<{ id: TabId; label: string; band: string; Icon: ComponentType<{ className?: string; strokeWidth?: number }> }> = [
+  { id: "total", label: "Total", band: "bg-primary", Icon: TotalIcon },
+  { id: "spend", label: "Spend", band: "bg-accent", Icon: SpendIcon },
+  { id: "income", label: "Income", band: "bg-success", Icon: IncomeIcon },
+]
+
 export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => void }) {
+  const index = TABS.findIndex((t) => t.id === tab)
+  const car = useRef<HTMLSpanElement>(null)
+  const from = useRef(index)
+
+  // The car only ever drives forwards. To reach a space behind it, it leaves off the right and comes back in from the left.
+  useLayoutEffect(() => {
+    const prev = from.current
+    from.current = index
+    const el = car.current
+    if (prev === index || !el?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+
+    const at = (space: number, offset: number) => ({ transform: `translateX(${space * 100}%)`, offset })
+    const off = { left: -1, right: TABS.length }
+    const wraps = index < prev
+    const exit = wraps ? off.right - prev : 0
+    const distance = wraps ? exit + (index - off.left) : index - prev
+    const frames = wraps
+      ? [at(prev, 0), at(off.right, exit / distance), at(off.left, exit / distance), at(index, 1)]
+      : [at(prev, 0), at(index, 1)]
+
+    el.getAnimations().forEach((a) => a.cancel())
+    el.animate(frames, { duration: 350 + distance * 150, easing: "cubic-bezier(0.45, 0, 0.2, 1)" })
+  }, [index])
+
   return (
+    // Three spaces off the board: a colour band, a name and a picture. Your token lands on the one you pick.
     <nav
       role="tablist"
       aria-label="Budget sections"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-[480px] grid-cols-3 border-t-4 border-foreground bg-card pb-[max(env(safe-area-inset-bottom),34px)] sm:border-x-4" data-oid="e0e0043e49" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-[480px] grid-cols-3 divide-x overflow-hidden divide-line border-t border-line bg-card sm:border-x"
     >
-      <button type="button" role="tab" aria-selected={tab === "total"} onClick={() => onChange("total")} className="group relative flex min-h-[80px] min-w-[44px] flex-col items-center gap-ds-xs transition-[background-color,color,scale] duration-200 active:scale-95 border-r-2 border-foreground bg-muted pb-ds-sm text-muted-foreground aria-selected:bg-card aria-selected:text-foreground" data-oid="d7042af9c2">
-        <span aria-hidden="true" className="h-4 w-full border-b-2 border-foreground bg-primary" data-oid="f4bb71d4eb" />
-        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-4 w-7 -translate-x-1/2 -translate-y-[260%] rounded-t-md border-2 border-foreground bg-primary opacity-0 transition-all duration-[180ms] ease-in group-aria-selected:-translate-y-1/2 group-aria-selected:duration-[460ms] group-aria-selected:ease-[cubic-bezier(0.25,1.12,0.4,1)] group-aria-selected:opacity-100" data-oid="e80fe46f36" />
-        <TycoonIcon className="size-7" strokeWidth={2} />
-        <span className="font-label text-[13px] font-extrabold uppercase leading-none tracking-[0.02em]" data-oid="1dcba6bfd8">Total</span>
-      </button>
-      <button type="button" role="tab" aria-selected={tab === "spend"} onClick={() => onChange("spend")} className="group relative flex min-h-[80px] min-w-[44px] flex-col items-center gap-ds-xs transition-[background-color,color,scale] duration-200 active:scale-95 border-r-2 border-foreground bg-muted pb-ds-sm text-muted-foreground aria-selected:bg-card aria-selected:text-foreground" data-oid="ac88090ed7">
-        <span aria-hidden="true" className="h-4 w-full border-b-2 border-foreground bg-secondary" data-oid="5f52e588e2" />
-        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-4 w-7 -translate-x-1/2 -translate-y-[260%] rounded-t-md border-2 border-foreground bg-primary opacity-0 transition-all duration-[180ms] ease-in group-aria-selected:-translate-y-1/2 group-aria-selected:duration-[460ms] group-aria-selected:ease-[cubic-bezier(0.25,1.12,0.4,1)] group-aria-selected:opacity-100" data-oid="4121b0eac3" />
-        <Receipt className="size-7" strokeWidth={2.5} data-oid="41935b4842" />
-        <span className="font-label text-[13px] font-extrabold uppercase leading-none tracking-[0.02em]" data-oid="0f2e00e884">Spend</span>
-      </button>
-      <button type="button" role="tab" aria-selected={tab === "income"} onClick={() => onChange("income")} className="group relative flex min-h-[80px] min-w-[44px] flex-col items-center gap-ds-xs transition-[background-color,color,scale] duration-200 active:scale-95 bg-muted pb-ds-sm text-muted-foreground aria-selected:bg-card aria-selected:text-foreground" data-oid="b2060e1b1a">
-        <span aria-hidden="true" className="h-4 w-full border-b-2 border-foreground bg-success" data-oid="ada6b5bd26" />
-        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-4 w-7 -translate-x-1/2 -translate-y-[260%] rounded-t-md border-2 border-foreground bg-primary opacity-0 transition-all duration-[180ms] ease-in group-aria-selected:-translate-y-1/2 group-aria-selected:duration-[460ms] group-aria-selected:ease-[cubic-bezier(0.25,1.12,0.4,1)] group-aria-selected:opacity-100" data-oid="7cb230ae1b" />
-        <Landmark className="size-7" strokeWidth={2.5} data-oid="5748d2febd" />
-        <span className="font-label text-[13px] font-extrabold uppercase leading-none tracking-[0.02em]" data-oid="29174a90a1">Income</span>
-      </button>
+      {TABS.map(({ id, label, band, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          onClick={() => onChange(id)}
+          className="relative flex min-w-[44px] flex-col items-center pb-[calc(env(safe-area-inset-bottom)+8px)] text-muted-foreground aria-selected:bg-popover aria-selected:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-foreground"
+        >
+          <span aria-hidden="true" className={`deed-band w-full ${band}`} />
+          {/* landing spot for the token */}
+          <span aria-hidden="true" className="h-10" />
+          <Icon className="size-6" strokeWidth={1.75} />
+          <span className="mt-1 font-label text-[11px] font-extrabold uppercase leading-none tracking-[0.08em]">{label}</span>
+        </button>
+      ))}
+      <span
+        ref={car}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-[20px] flex w-1/3 justify-center"
+        style={{ transform: `translateX(${index * 100}%)` }}
+      >
+        <CarToken className="h-[37px] w-20" />
+      </span>
     </nav>
   )
 }

@@ -1,37 +1,48 @@
-import { useEffect, useState } from "react"
-import { ArrowRight, Copy, KeyRound, Mail } from "lucide-react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { ArrowRight, Copy, Eye, EyeOff, KeyRound, Mail } from "lucide-react"
 import { supabase } from "../../lib/supabase"
 import { success } from "../../lib/haptics"
 
-type Mode = "link" | "password"
+type Mode = "password" | "link"
 
 const redirectUrl = () => window.location.origin + import.meta.env.BASE_URL
 const RESEND_SECONDS = 60
+const EMAIL_KEY = "auth:email"
+const MODE_KEY = "auth:mode"
+
+const read = (k: string) => {
+  try { return localStorage.getItem(k) } catch { return null }
+}
+const write = (k: string, v: string) => {
+  try { localStorage.setItem(k, v) } catch { /* private mode: fine */ }
+}
 
 /** Turn Supabase auth errors into something actionable. */
 function explain(message: string): string {
   const m = message.toLowerCase()
-  if (m.includes("invalid login credentials"))
-    return "Email or password doesn't match. No password yet? Use the email link instead. You can always sign in that way."
-  if (m.includes("email not confirmed"))
-    return "This account is waiting for email confirmation. Use the email link tab, or turn off “Confirm email” in Supabase → Authentication → Sign In / Providers → Email."
+  if (m.includes("invalid login credentials")) return "Email or password doesn't match. Try the email link instead."
+  if (m.includes("email not confirmed")) return "Email not confirmed yet. Use the email link, or turn off “Confirm email” in Supabase → Authentication → Sign In / Providers → Email."
   if (m.includes("rate limit") || m.includes("security purposes")) return "Too many emails just now. Wait a minute and try again."
-  if (m.includes("expired") || m.includes("invalid") && m.includes("token")) return "That code has expired or was already used. Send a new link."
-  if (m.includes("user not found") || m.includes("signups not allowed"))
-    return "No account exists for that email."
+  if (m.includes("expired") || (m.includes("invalid") && m.includes("token"))) return "That code expired or was already used. Send a new link."
+  if (m.includes("user not found") || m.includes("signups not allowed")) return "No account exists for that email."
   return message
 }
 
+const fieldClass = "ds-input min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-md font-body text-[17px]"
+const primaryBtn = "ds-button ds-button-primary min-h-[60px] w-full border border-line"
+
 export function AuthScreen() {
-  const [mode, setMode] = useState<Mode>("link")
-  const [email, setEmail] = useState("")
+  const [mode, setMode] = useState<Mode>(() => (read(MODE_KEY) === "link" ? "link" : "password"))
+  const [email, setEmail] = useState(() => read(EMAIL_KEY) ?? "")
   const [password, setPassword] = useState("")
+  const [showPw, setShowPw] = useState(false)
   const [code, setCode] = useState("")
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const pwRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -39,13 +50,25 @@ export function AuthScreen() {
     return () => window.clearTimeout(t)
   }, [cooldown])
 
+  // Land the cursor on the first empty thing you need to type.
+  useEffect(() => {
+    if (sentTo) return
+    ;(email && mode === "password" ? pwRef : emailRef).current?.focus()
+  }, [mode, sentTo]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = (m: Mode) => {
+    setMode(m)
+    setError(null)
+    write(MODE_KEY, m)
+  }
+
   const run = async (fn: () => Promise<{ error: { message: string } | null }>) => {
     setBusy(true)
     setError(null)
-    setNotice(null)
     const { error } = await fn()
     setBusy(false)
     if (error) setError(explain(error.message))
+    else write(EMAIL_KEY, email.trim())
     return !error
   }
 
@@ -54,121 +77,130 @@ export function AuthScreen() {
     const ok = await run(() => supabase!.auth.signInWithOtp({ email: to, options: { shouldCreateUser: false, emailRedirectTo: redirectUrl() } }))
     if (ok) {
       setSentTo(to)
+      setCode("")
       setCooldown(RESEND_SECONDS)
       success()
     }
   }
 
-  const verify = () => run(() => supabase!.auth.verifyOtp({ email: (sentTo ?? email).trim(), token: code.trim(), type: "email" }))
-
+  const verify = (token: string) => run(() => supabase!.auth.verifyOtp({ email: (sentTo ?? email).trim(), token, type: "email" }))
   const signIn = () => run(() => supabase!.auth.signInWithPassword({ email: email.trim(), password }))
 
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (mode === "password") void signIn()
+    else if (sentTo) void verify(code.trim())
+    else void sendLink()
+  }
+
+  const onCode = (v: string) => {
+    const digits = v.replace(/\D/g, "").slice(0, 8)
+    setCode(digits)
+    if (digits.length === 6 && !busy) void verify(digits) // 6 digits is the full code; no extra tap
+  }
+
   return (
-    <main className="relative min-h-screen bg-background text-foreground" data-oid="868fc29f7b" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-      <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-ds-md pb-[56px] pt-[72px]" data-oid="81d4b27f6e">
-        <section className="border-4 border-foreground bg-card shadow-[6px_6px_0_0_var(--foreground)]" data-oid="35db043b50" data-oid-text-editable="false" data-oid-text-source="element:div|element:div|element:div|expression:54a77c6e23d9|expression:945a8a749906|element:details">
-          <div className="m-ds-xs border-2 border-foreground bg-primary px-ds-md py-ds-md text-center text-primary-foreground" data-oid="90a732d591">
-            <p className="font-caption text-caption uppercase" data-oid="64b176807f">Collect your budget</p>
-            <h1 className="font-heading text-heading font-extrabold uppercase" data-oid="e2f6c33921">Sign in</h1>
+    <main className="relative min-h-screen bg-background text-foreground">
+      <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-ds-md pb-[56px] pt-[calc(env(safe-area-inset-top)+48px)]">
+        <section className="rounded-lg border border-line bg-card">
+          <div aria-hidden="true" className="deed-band bg-primary" />
+          <div className="px-5 pt-5 text-center">
+            <h1 className="font-heading text-heading font-extrabold uppercase">Sign in</h1>
+            <p className="font-body text-caption text-muted-foreground">Collect your budget</p>
           </div>
 
-          <div role="tablist" aria-label="Sign-in method" className="mx-ds-md mt-ds-sm grid grid-cols-2 border-2 border-foreground" data-oid="65638ad4f2">
-            <button type="button" role="tab" aria-selected={mode === "link"} onClick={() => setMode("link")} className="min-h-[48px] border-r-2 border-foreground bg-muted font-label text-label font-bold uppercase text-muted-foreground aria-selected:bg-card aria-selected:text-foreground" data-oid="f49dc311cd">
-              Email link
-            </button>
-            <button type="button" role="tab" aria-selected={mode === "password"} onClick={() => setMode("password")} className="min-h-[48px] bg-muted font-label text-label font-bold uppercase text-muted-foreground aria-selected:bg-card aria-selected:text-foreground" data-oid="4727c8620f">
-              Password
-            </button>
-          </div>
-
-          <div className="space-y-ds-md p-ds-md" data-oid="94841c4a50" data-oid-text-editable="false" data-oid-text-source="element:label|expression:e33fbe43da33">
-            <label className="ds-field" data-oid="715504ba69">
-              <span className="ds-field-label uppercase" data-oid="a8704fef2b">Email</span>
+          <form onSubmit={submit} className="space-y-ds-md p-5">
+            <label className="ds-field">
+              <span className="ds-field-label">Email</span>
               <input
+                ref={emailRef}
                 type="email"
                 inputMode="email"
                 autoComplete="username email"
+                autoCapitalize="none"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="ds-input min-h-[56px] w-full rounded-md border-2 border-foreground bg-card px-ds-md font-body text-[17px]" data-oid="d68717a397"
+                className={fieldClass}
               />
             </label>
 
-            {mode === "link" ? (
+            {mode === "password" ? (
               <>
-                {sentTo ? (
-                  <>
-                    <div className="border-2 border-foreground bg-warning px-ds-sm py-ds-sm text-warning-foreground" data-oid="1678871748">
-                      <p className="font-label text-label font-extrabold uppercase" data-oid="991d346f0d">Check your email</p>
-                      <p className="font-body text-[14px] leading-snug" data-oid="9190e956bb" data-oid-text-editable="false" data-oid-text-source="text|expression:7b70acaececf|text">Tap the link we sent to {sentTo}, or type the 6-digit code from the same email.</p>
-                    </div>
-                    <label className="ds-field" data-oid="fe8030c9e3">
-                      <span className="ds-field-label uppercase" data-oid="e3468ceec8">Code from email</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={8}
-                        value={code}
-                        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                        placeholder="123456"
-                        className="ds-input min-h-[56px] w-full rounded-md border-2 border-foreground bg-card px-ds-md font-caption text-[22px] tracking-[0.3em]" data-oid="7e9459d87b"
-                      />
-                    </label>
-                    <button type="button" disabled={busy || code.length < 6} onClick={() => void verify()} className="ds-button ds-button-primary min-h-[60px] w-full border-2 border-foreground" data-oid="fbcaf9d413" data-oid-text-editable="false">
-                      <ArrowRight className="size-5" strokeWidth={2.5} data-oid="503f7f6876" />
-                      {busy ? "Checking…" : "Sign in"}
+                <label className="ds-field">
+                  <span className="ds-field-label">Password</span>
+                  <span className="relative block">
+                    <input
+                      ref={pwRef}
+                      type={showPw ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className={`${fieldClass} pr-[56px]`}
+                    />
+                    <button type="button" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute inset-y-0 right-0 grid w-[52px] place-items-center">
+                      {showPw ? <EyeOff className="size-5" strokeWidth={2.5} /> : <Eye className="size-5" strokeWidth={2.5} />}
                     </button>
-                    <button type="button" disabled={busy || cooldown > 0} onClick={() => void sendLink()} className="ds-button ds-button-secondary min-h-[52px] w-full border-2 border-foreground" data-oid="a7193c4736" data-oid-text-editable="false">
-                      <Mail className="size-5" strokeWidth={2.5} data-oid="3c0fbd0fdb" />
-                      {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend link"}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" disabled={busy || !email.includes("@")} onClick={() => void sendLink()} className="ds-button ds-button-primary min-h-[60px] w-full border-2 border-foreground" data-oid="cdab10c5df" data-oid-text-editable="false">
-                      <Mail className="size-5" strokeWidth={2.5} data-oid="faa7c23397" />
-                      {busy ? "Sending…" : "Email me a sign-in link"}
-                    </button>
-                    <p className="font-body text-[14px] leading-snug text-muted-foreground" data-oid="b43bf3f93b">No password to remember or reset.</p>
-                  </>
-                )}
+                  </span>
+                </label>
+                <button type="submit" disabled={busy || !email || !password} className={primaryBtn}>
+                  <KeyRound className="size-5" strokeWidth={2.5} />
+                  {busy ? "Signing in…" : "Sign in"}
+                </button>
               </>
-            ) : (
+            ) : sentTo ? (
               <>
-                <label className="ds-field" data-oid="54aa9963ac">
-                  <span className="ds-field-label uppercase" data-oid="492600a309">Password</span>
+                <div className="space-y-ds-xs">
+                  <p className="font-label text-label">Check your email</p>
+                  <p className="font-body text-[14px] leading-snug">Tap the link sent to {sentTo}, or type the 6-digit code. It signs in on the last digit.</p>
+                </div>
+                <label className="ds-field">
+                  <span className="ds-field-label">Code from email</span>
                   <input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
-                    className="ds-input min-h-[56px] w-full rounded-md border-2 border-foreground bg-card px-ds-md font-body text-[17px]" data-oid="0a6371b45f"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={8}
+                    value={code}
+                    onChange={(e) => onCode(e.target.value)}
+                    placeholder="123456"
+                    className="ds-input min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-md font-body text-[22px] tracking-[0.3em]"
                   />
                 </label>
-                <button type="button" disabled={busy || !email || !password} onClick={() => void signIn()} className="ds-button ds-button-primary min-h-[60px] w-full border-2 border-foreground" data-oid="88c4ae97d6" data-oid-text-editable="false">
-                  <KeyRound className="size-5" strokeWidth={2.5} data-oid="4bad4c724d" />
-                  {busy ? "Working…" : "Sign in"}
+                <button type="submit" disabled={busy || code.length < 6} className={primaryBtn}>
+                  <ArrowRight className="size-5" strokeWidth={2.5} />
+                  {busy ? "Checking…" : "Sign in"}
                 </button>
-                <p className="font-body text-[14px] leading-snug text-muted-foreground" data-oid="7e9d5e18cf">Save the password to iCloud Keychain when asked. Next time Safari fills it in with Face ID.</p>
+                <button type="button" disabled={busy || cooldown > 0} onClick={() => void sendLink()} className="ds-button ds-button-secondary min-h-[52px] w-full border border-line">
+                  <Mail className="size-5" strokeWidth={2.5} />
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend link"}
+                </button>
               </>
+            ) : (
+              <button type="submit" disabled={busy || !email.includes("@")} className={primaryBtn}>
+                <Mail className="size-5" strokeWidth={2.5} />
+                {busy ? "Sending…" : "Email me a sign-in link"}
+              </button>
             )}
-          </div>
 
-          {notice ? <p className="mx-ds-md mb-ds-md border-2 border-foreground bg-warning px-ds-sm py-ds-xs font-body text-[14px] text-warning-foreground" data-oid="f98e798750">{notice}</p> : null}
-          {error ? <p className="mx-ds-md mb-ds-md border-2 border-foreground bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="e98044a451">{error}</p> : null}
+            {error ? <p role="alert" className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground">{error}</p> : null}
 
-          <details className="mx-ds-md mb-ds-md border-2 border-dashed border-foreground p-ds-sm" data-oid="3473394bc9">
-            <summary className="min-h-[44px] cursor-pointer content-center font-label text-[12px] font-bold uppercase tracking-[0.06em]" data-oid="513795231f">Link not arriving?</summary>
-            <div className="space-y-ds-xs pt-ds-xs" data-oid="0e373ef2dd">
-              <p className="font-body text-[14px] leading-snug" data-oid="88896adb82">
-                In Supabase, add <code className="font-caption" data-oid="ba11d93c9b">{"{{ .Token }}"}</code> to Authentication → Email Templates → Magic Link, and add this address under Authentication → URL Configuration:
+            <button type="button" onClick={() => { setSentTo(null); pick(mode === "password" ? "link" : "password") }} className="min-h-[44px] w-full font-label text-[12px] underline underline-offset-4">
+              {mode === "password" ? "Use an email link instead" : "Use my password instead"}
+            </button>
+          </form>
+
+          <details className="mx-5 mb-ds-sm border-t border-line-soft pt-ds-sm">
+            <summary className="min-h-[44px] cursor-pointer content-center font-label text-[12px]">Link not arriving?</summary>
+            <div className="space-y-ds-xs pt-ds-xs">
+              <p className="font-body text-[14px] leading-snug">
+                In Supabase, add <code className="font-body font-bold">{"{{ .Token }}"}</code> to Authentication → Email Templates → Magic Link, and add this address under Authentication → URL Configuration:
               </p>
-              <button type="button" onClick={() => void navigator.clipboard?.writeText(redirectUrl())} className="flex min-h-[44px] w-full items-center gap-ds-xs rounded-md border-2 border-foreground bg-background px-ds-sm text-left" data-oid="57a4dd4284">
-                <code className="min-w-0 flex-1 break-all font-caption text-caption" data-oid="96671aafc3">{redirectUrl()}</code>
-                <Copy className="size-4 shrink-0" strokeWidth={2.5} data-oid="45d8efe2d0" />
+              <button type="button" onClick={() => void navigator.clipboard?.writeText(redirectUrl())} className="flex min-h-[44px] w-full items-center gap-ds-xs rounded-lg border border-line px-ds-sm text-left">
+                <code className="min-w-0 flex-1 break-all font-body text-caption">{redirectUrl()}</code>
+                <Copy className="size-4 shrink-0" strokeWidth={2.5} />
               </button>
             </div>
           </details>

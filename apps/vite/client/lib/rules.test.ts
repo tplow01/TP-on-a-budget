@@ -46,7 +46,7 @@ describe("withRules", () => {
     expect(withRules([nameless], {}, { Unknown: "coffee" })[nameless.transaction_id]).toBeUndefined()
   })
   it("no rule leaves the Plaid label in place", () => {
-    const a = tx({ merchant_name: "Blue Bottle" })
+    const a = tx({ merchant_name: "Chipotle" })
     expect(labelOf(a, withRules([a], {}, {}))).toBe("eating_out")
   })
 })

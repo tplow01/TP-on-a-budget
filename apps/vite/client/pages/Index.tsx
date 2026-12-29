@@ -8,18 +8,14 @@ import { MfaChallenge } from "../components/budget/MfaChallenge"
 import { ProfileSheet } from "../components/budget/ProfileSheet"
 import { summarize } from "../lib/budget"
 import { isOAuthReturn } from "../lib/plaid"
-import { UserRound } from "lucide-react"
 import { useBankLive } from "../hooks/useBankLive"
 import { useTrackerData } from "../hooks/useTrackerData"
-import { actualByCategory, incomeTxns, monthKey } from "../lib/transactions"
-import { totalOf } from "../lib/networth"
 import { BoardHeader } from "../components/budget/BoardHeader"
 import { TabBar, type TabId } from "../components/budget/TabBar"
 import { TotalTab } from "../components/tracker/TotalTab"
 import { SpendTab } from "../components/tracker/SpendTab"
 import { IncomeTab } from "../components/tracker/IncomeTab"
-
-const TITLES: Record<TabId, string> = { total: "My total", spend: "Spending", income: "Income" }
+import { SaveAlert } from "../components/tracker/SaveAlert"
 
 export default function Index() {
   const auth = useAuth()
@@ -33,18 +29,12 @@ export default function Index() {
   const email = auth.session?.user.email ?? null
 
   const data = useTrackerData(userId)
-  const month = monthKey(new Date())
-  const total = useMemo(() => totalOf(data.accounts, data.manual).total, [data.accounts, data.manual])
-  const net = useMemo(() => {
-    const list = data.txs ?? []
-    const inTotal = incomeTxns(list, month).reduce((s, i) => s + i.amount, 0)
-    const outTotal = Object.values(actualByCategory(list, month, data.overrides)).reduce((x, y) => x + y, 0)
-    return inTotal - outTotal
-  }, [data.txs, data.overrides, month])
-
   const summary = useMemo(() => summarize(state), [state])
 
-  const go = (t: TabId) => {
+  // A month carried from the Total tab, so Income or Spend opens on the same one.
+  const [shownMonth, setShownMonth] = useState<string>()
+  const go = (t: TabId, month?: string) => {
+    setShownMonth(month)
     setTab(t)
     window.scrollTo({ top: 0 })
   }
@@ -52,7 +42,7 @@ export default function Index() {
   if (auth.configured && auth.loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background" data-oid="3f03b2ad40" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-        <p className="font-label text-label font-bold uppercase text-muted-foreground" data-oid="20fc72dc93">Loading…</p>
+        <p className="font-body text-body text-muted-foreground" data-oid="20fc72dc93">Loading…</p>
       </main>
     )
   }
@@ -80,32 +70,15 @@ export default function Index() {
 
   return (
     <main className="relative min-h-screen bg-background text-foreground" data-oid="542ebac72f" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-      {/* board-line grid + vignette atmosphere */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--foreground)_6%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_srgb,var(--foreground)_6%,transparent)_1px,transparent_1px)] bg-[size:36px_36px]" data-oid="dd464f7ebc" />
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,transparent_40%,color-mix(in_srgb,var(--muted-foreground)_25%,transparent)_100%)]" data-oid="ff3770c16b" />
-
-      <div className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-background/70 sm:border-x-4 sm:border-foreground" data-oid="521d31b0ed">
-        {tab === "total" ? (
-          <header className="flex items-center justify-between gap-ds-sm px-ds-md pb-ds-sm pt-[calc(env(safe-area-inset-top)+16px)]">
-            <p className="font-label text-label font-bold uppercase text-muted-foreground">My money</p>
-            <button
-              type="button"
-              onClick={() => setProfileOpen(true)}
-              aria-label="Profile and settings"
-              className="flex size-12 shrink-0 items-center justify-center rounded-full border-4 border-foreground bg-card font-heading text-[20px] font-extrabold uppercase text-foreground transition-[scale] duration-150 active:scale-90"
-            >
-              {email ? email[0] : <UserRound className="size-6" strokeWidth={2.5} />}
-            </button>
-          </header>
-        ) : (
-          <BoardHeader key="compact" total={total} net={net} monthLabel={new Date().toLocaleDateString(undefined, { month: "short" })} profileInitial={email ? email[0] : null} onOpenProfile={() => setProfileOpen(true)} compactTitle={TITLES[tab]} />
-        )}
-        <div className="flex-1 px-ds-md pb-[170px] data-[compact=true]:pt-ds-lg" data-compact={tab !== "total"}>
-          {tab === "total" ? <TotalTab data={data} state={state} actions={actions} onOpenProfile={() => setProfileOpen(true)} /> : null}
-          {tab === "spend" ? <SpendTab data={data} state={state} actions={actions} onOpenProfile={() => setProfileOpen(true)} /> : null}
-          {tab === "income" ? <IncomeTab data={data} state={state} actions={actions} onOpenProfile={() => setProfileOpen(true)} /> : null}
+      <div className="relative mx-auto flex min-h-screen w-full max-w-[480px] flex-col sm:border-x sm:border-line-soft" data-oid="521d31b0ed">
+        <BoardHeader profileInitial={email ? email[0] : null} onOpenProfile={() => setProfileOpen(true)} />
+        <div className="flex-1 px-ds-md pb-[170px] pt-ds-md">
+          {tab === "total" ? <TotalTab data={data} state={state} actions={actions} onOpenProfile={() => setProfileOpen(true)} onShow={go} /> : null}
+          {tab === "spend" ? <SpendTab initialMonth={shownMonth} data={data} state={state} actions={actions} onOpenProfile={() => setProfileOpen(true)} /> : null}
+          {tab === "income" ? <IncomeTab initialMonth={shownMonth} data={data} state={state} actions={actions} onOpenProfile={() => setProfileOpen(true)} /> : null}
         </div>
-        <TabBar tab={tab} onChange={go} />
+        <SaveAlert failure={data.relabelFailures[0]} onRetry={(req) => void data.relabel(req)} onDismiss={data.dismissRelabelFailure} />
+        <TabBar tab={tab} onChange={(t) => go(t)} />
         <ProfileSheet
           open={profileOpen}
           onClose={() => setProfileOpen(false)}

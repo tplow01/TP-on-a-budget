@@ -37,14 +37,16 @@ export async function readMerchantRules(): Promise<MerchantRules> {
   return out
 }
 
-/** Save (or clear, with label null) the rule for one merchant. Ignored for merchants that can't carry a rule. */
+/** Save (or clear, with label null) the rule for one merchant. Ignored for merchants that can't carry a rule; throws when it did not save. */
 export async function setMerchantRule(key: string, label: LabelId | null): Promise<void> {
   if (!supabase || !isRuleable(key)) return
   if (label === null) {
-    await supabase.from("merchant_rules").delete().eq("merchant_key", key)
+    const { error } = await supabase.from("merchant_rules").delete().eq("merchant_key", key)
+    if (error) throw error
     return
   }
   const { data: auth } = await supabase.auth.getUser()
-  if (!auth.user) return
-  await supabase.from("merchant_rules").upsert({ user_id: auth.user.id, merchant_key: key, label, updated_at: new Date().toISOString() }, { onConflict: "user_id,merchant_key" })
+  if (!auth.user) throw new Error("Not signed in")
+  const { error } = await supabase.from("merchant_rules").upsert({ user_id: auth.user.id, merchant_key: key, label, updated_at: new Date().toISOString() }, { onConflict: "user_id,merchant_key" })
+  if (error) throw error
 }

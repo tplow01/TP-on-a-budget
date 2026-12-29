@@ -1,4 +1,5 @@
 import type { BankAccount } from "./plaid"
+import type { Txn } from "./transactions"
 import { supabase } from "./supabase"
 
 export interface Snapshot { account_id: string; day: string; current: number | null; available: number | null; type: string }
@@ -49,6 +50,75 @@ export function daySeries(snaps: Snapshot[], manualTotal: number, today: Date = 
     out.push({ day, total })
   }
   return out
+}
+
+/** Balance history with a head start: snapshots only exist since the user linked, so days before the
+ * first snapshot are rebuilt by walking transactions backwards from today's balances (a balance on day D
+ * is today's balance plus everything that left the account after D). Investments have no cash flow in
+ * the feed, so they stay flat in the rebuilt part. Real snapshots win wherever they exist. */
+export function historySeries(
+  accounts: BankAccount[],
+  txs: Txn[],
+  snaps: Snapshot[],
+  manualTotal: number,
+  today: Date = new Date(),
+  maxDays = 365,
+): Array<{ day: string; total: number }> {
+  const real = daySeries(snaps, manualTotal, today)
+  const end = iso(today)
+  const firstReal = real[0]?.day ?? end
+  const flow = txs.filter((t) => accounts.some((a) => a.account_id === t.account_id))
+  if (!flow.length) return real
+  const earliestTxn = flow.reduce((m, t) => (t.date < m ? t.date : m), end)
+  const floor = new Date(today)
+  floor.setDate(floor.getDate() - maxDays)
+  const start = earliestTxn > iso(floor) ? earliestTxn : iso(floor)
+  if (start >= firstReal) return real
+  const [y, m, d] = start.split("-").map(Number)
+  const days: string[] = []
+  for (let cur = new Date(y, m - 1, d); iso(cur) < firstReal; cur.setDate(cur.getDate() + 1)) days.push(iso(cur))
+  const rebuilt: Array<{ day: string; total: number }> = []
+  for (const day of days) {
+    let total = manualTotal
+    for (const a of accounts) {
+      const now = signedBalance(a.type, a.current, a.available)
+      if (bucketOf(a.type) === "investments") { total += now; continue }
+      let after = 0
+      for (const t of flow) if (t.account_id === a.account_id && t.date > day) after += t.amount
+      total += now + after
+    }
+    rebuilt.push({ day, total })
+  }
+  return [...rebuilt, ...real]
+}
+
+/** One account's signed balance at the end of `day`: the latest snapshot on or before it, else rebuilt from
+ * transactions (today's balance plus everything that left the account after `day`). Investments stay flat when rebuilt. */
+export function balanceOn(a: BankAccount, day: string, txs: Txn[], snaps: Snapshot[]): number {
+  let best: Snapshot | null = null
+  for (const s of snaps) if (s.account_id === a.account_id && s.day <= day && (!best || s.day > best.day)) best = s
+  if (best) return signedBalance(best.type, best.current, best.available)
+  const now = signedBalance(a.type, a.current, a.available)
+  if (bucketOf(a.type) === "investments") return now
+  let after = 0
+  for (const t of txs) if (t.account_id === a.account_id && t.date > day) after += t.amount
+  return now + after
+}
+
+/** The same days as `series`, split into cash / investments / credit (manual accounts held flat). */
+export function bucketSeries(
+  series: Array<{ day: string }>,
+  accounts: BankAccount[],
+  manual: ManualAccount[],
+  txs: Txn[],
+  snaps: Snapshot[],
+): Array<Record<Bucket, number>> {
+  const flat = totalOf([], manual).byBucket
+  return series.map(({ day }) => {
+    const out: Record<Bucket, number> = { ...flat }
+    for (const a of accounts) out[bucketOf(a.type)] += balanceOn(a, day, txs, snaps)
+    return out
+  })
 }
 
 export function monthDelta(series: Array<{ day: string; total: number }>, today: Date = new Date()): number | null {

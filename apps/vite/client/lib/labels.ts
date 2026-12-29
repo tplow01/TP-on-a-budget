@@ -100,7 +100,35 @@ const DETAIL: Record<string, LabelId | null> = {
   GENERAL_SERVICES_INSURANCE: "insurance",
   PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS: "gym",
   LOAN_PAYMENTS_CREDIT_CARD_PAYMENT: null,
+  LOAN_PAYMENTS_MORTGAGE_PAYMENT: "rent",
+  FOOD_AND_DRINK_OTHER_FOOD_AND_DRINK: "eating_out",
+  GENERAL_MERCHANDISE_SUPERSTORES: "shopping",
+  GENERAL_MERCHANDISE_PET_SUPPLIES: "shopping",
+  ENTERTAINMENT_MUSIC_AND_AUDIO: "entertainment",
+  ENTERTAINMENT_TV_AND_MOVIES: "entertainment",
+  ENTERTAINMENT_VIDEO_GAMES: "entertainment",
+  TRAVEL_FLIGHTS: "travel",
+  TRAVEL_LODGING: "travel",
+  TRAVEL_RENTAL_CARS: "travel",
+  PERSONAL_CARE_HAIR_AND_BEAUTY: "personal_care",
+  PERSONAL_CARE_LAUNDRY_AND_DRY_CLEANING: "services",
+  MEDICAL_PHARMACIES_AND_SUPPLEMENTS: "medical",
+  GENERAL_SERVICES_EDUCATION: "services",
+  GENERAL_SERVICES_CHILDCARE: "services",
 }
+
+/** Merchants Plaid routinely mislabels, checked before its own code. First match wins. */
+const MERCHANTS: Array<[RegExp, LabelId]> = [
+  [/whole foods|trader joe|safeway|kroger|publix|aldi\b|sprouts|costco whse|h-?e-?b\b|wegmans|instacart/i, "groceries"],
+  [/starbucks|blue bottle|philz|peet'?s|dunkin|dutch bros/i, "coffee"],
+  [/\buber\b(?! ?eats)|\blyft\b|\bbart\b|clipper|muni|waymo/i, "transport"],
+  [/netflix|spotify|hulu|disney ?\+?|hbo|youtube ?(premium|tv)|apple\.com\/bill|icloud|crunchyroll|twitch/i, "entertainment"],
+  [/planet fitness|equinox|24 hour fitness|crunch fitness|orangetheory|classpass|peloton|barry'?s|soulcycle|\bf45\b/i, "gym"],
+  [/airbnb|united air|delta air|american air|southwest|jetblue|alaska air|marriott|hilton|hyatt|expedia|booking\.com/i, "travel"],
+  [/comcast|xfinity|verizon|t-?mobile|at&t|\bmint mobile|google fi/i, "phone_internet"],
+  [/\bpg&e|con ?ed|national grid|duke energy|water dist|waste management/i, "utilities"],
+  [/geico|state farm|progressive ins|allstate|lemonade/i, "insurance"],
+]
 
 const PRIMARY: Record<string, LabelId | null> = {
   INCOME: null,
@@ -126,7 +154,13 @@ const PRIMARY: Record<string, LabelId | null> = {
  * Peer-app payments (Venmo etc.) are Plaid TRANSFER_OUT, so they are null here and handled by the caller.
  */
 export function plaidLabel(t: Pick<Txn, "pfc_primary" | "pfc_detailed" | "name" | "merchant_name">): LabelId | null {
-  if (DELIVERY.test(`${t.merchant_name ?? ""} ${t.name ?? ""}`)) return "delivery"
+  const hay = `${t.merchant_name ?? ""} ${t.name ?? ""}`
+  if (DELIVERY.test(hay)) return "delivery"
+  // Only trust a merchant match for spending; income and transfers keep Plaid's null.
+  const p0 = t.pfc_primary ?? ""
+  if (p0 !== "INCOME" && p0 !== "TRANSFER_IN" && p0 !== "TRANSFER_OUT" && t.pfc_detailed !== "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT") {
+    for (const [re, label] of MERCHANTS) if (re.test(hay)) return label
+  }
   if (t.pfc_detailed && t.pfc_detailed in DETAIL) return DETAIL[t.pfc_detailed]
   const p = t.pfc_primary ?? "OTHER"
   return p in PRIMARY ? PRIMARY[p] : "unsorted"

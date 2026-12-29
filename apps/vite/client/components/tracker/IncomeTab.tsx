@@ -1,129 +1,100 @@
 import { useState } from "react"
-import { ChevronDown } from "lucide-react"
 import type { BudgetActions } from "../../hooks/useBudget"
 import type { TrackerData } from "../../hooks/useTrackerData"
-import { fmt, fmt2, summarize, type BudgetState } from "../../lib/budget"
-import { incomeBySource, incomePattern, sameDaysCompare } from "../../lib/insights"
-import { isIncome, monthKey } from "../../lib/transactions"
+import { fmt, fmt2, type BudgetState } from "../../lib/budget"
+import { incomeChange, incomeMonths } from "../../lib/incomeHistory"
+import { incomeBySource } from "../../lib/insights"
+import { monthKey } from "../../lib/transactions"
 import { CountUp } from "../budget/CountUp"
+import { IncomeSkeleton } from "./Skeletons"
 
 interface Props {
   data: TrackerData
   state: BudgetState
   actions: BudgetActions
   onOpenProfile: () => void
+  initialMonth?: string
 }
 
 const shortDate = (s: string) => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString(undefined, { month: "short", day: "numeric" })
 
-export function IncomeTab({ data, state }: Props) {
+export function IncomeTab({ data, initialMonth }: Props) {
   const { txs } = data
-  const [openSource, setOpenSource] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(initialMonth ?? null)
 
-  if (txs === null) {
-    return (
-      <div className="rounded-md border-2 border-dashed border-foreground p-ds-md">
-        <p className="font-caption text-caption text-muted-foreground">Loading transactions…</p>
-      </div>
-    )
-  }
+  if (txs === null) return <IncomeSkeleton />
 
   const now = new Date()
-  const month = monthKey(now)
+  const months = incomeMonths(txs, now)
+  const month = months.some((m) => m.month === picked) ? picked! : monthKey(now)
+  const nameOf = (key: string, style: "long" | "short" = "long") => new Date(+key.slice(0, 4), +key.slice(5, 7) - 1, 1).toLocaleDateString(undefined, { month: style })
+  const monthName = nameOf(month)
   const sources = incomeBySource(txs, month)
-  const earned = sources.reduce((s, g) => s + g.total, 0)
-  const cmp = sameDaysCompare(txs, now, (t) => (isIncome(t) ? -Number(t.amount) : 0))
-  const pattern = incomePattern(txs, 90)
-  const last = sources.flatMap((g) => g.entries).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))[0] ?? null
-  const showExpected = state.income.grossAnnual > 0 || state.income.overrideEnabled
-  const takeHome = summarize(state).takeHome
+  const total = sources.reduce((s, g) => s + g.total, 0)
+  const change = incomeChange(txs, months, month, now)
+  const prevName = change === null ? "" : nameOf(months[months.findIndex((m) => m.month === month) - 1].month)
+  const against = month === monthKey(now) ? `this point in ${prevName}` : prevName
+  const max = Math.max(1, ...months.map((m) => m.total))
 
   return (
     <div className="space-y-ds-md">
-      <section className="border-4 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)]">
-        <div className="flex items-center justify-between gap-ds-sm border-b-4 border-foreground bg-success px-ds-md py-ds-sm text-success-foreground">
-          <h2 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Earned · {now.toLocaleDateString(undefined, { month: "long" })}</h2>
-        </div>
-        <div className="space-y-ds-sm p-ds-md">
-          <p className="font-display text-[44px] font-black leading-none">
-            <CountUp value={earned} format={fmt} />
+      <section className="rounded-lg border border-line bg-card">
+        <div aria-hidden="true" className="deed-band bg-success" />
+        <h2 className="px-5 pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Came in · {monthName}</h2>
+        <div aria-live="polite" className="space-y-ds-sm px-5 pb-5 pt-ds-md">
+          <p className="font-display text-[44px] font-black leading-none tabular-nums">{fmt(total)}</p>
+          <p className="font-body text-[14px] text-muted-foreground">
+            {change === null ? "No earlier month to compare yet" : Math.abs(change) < 1 ? `Same as ${against}` : <><span className="font-caption">{fmt(Math.abs(change))}</span> {change > 0 ? "more" : "less"} than {against}</>}
           </p>
-          {Math.abs(cmp.delta) < 1 ? (
-            <p className="font-caption text-body text-muted-foreground">Same as last month</p>
-          ) : cmp.delta > 0 ? (
-            <p className="font-caption text-body text-success">{fmt(Math.abs(cmp.delta))} more than this time last month</p>
-          ) : (
-            <p className="font-caption text-body text-primary">{fmt(Math.abs(cmp.delta))} less than this time last month</p>
-          )}
-          <p className="font-caption text-caption text-muted-foreground">{last ? `Last deposit ${shortDate(last.date)} · ${last.source}` : "No deposits yet this month"}</p>
-          {showExpected ? <p className="font-caption text-caption text-muted-foreground">Expected ≈ {fmt(takeHome)}/mo</p> : null}
         </div>
+        {months.length > 1 ? (
+          <div role="group" aria-label="Choose a month" className="grid gap-ds-xs px-ds-md pb-ds-md" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
+            {months.map((m) => (
+              <button
+                key={m.month}
+                type="button"
+                aria-pressed={m.month === month}
+                aria-label={`${nameOf(m.month)} ${fmt(m.total)}${m.full ? "" : ", partly synced"}`}
+                onClick={() => setPicked(m.month)}
+                className="group flex flex-col items-center gap-ds-xs"
+              >
+                <span className="font-caption text-[11px] tabular-nums">{fmt(m.total)}{m.full ? "" : "*"}</span>
+                <span className="flex h-24 w-full items-end">
+                  <span className="w-full rounded-t-lg border border-line bg-muted group-aria-pressed:bg-success" style={{ height: `${Math.max(4, (m.total / max) * 100)}%` }} />
+                </span>
+                <span className="font-label text-[12px] text-muted-foreground group-aria-pressed:text-foreground">{nameOf(m.month, "short")}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {months.some((m) => !m.full) ? <p className="px-5 pb-ds-md font-body text-[11px] text-muted-foreground">* only partly synced</p> : null}
       </section>
 
-      <section className="border-4 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)]">
-        <div className="flex items-center justify-between gap-ds-sm border-b-4 border-foreground bg-success px-ds-md py-ds-sm text-success-foreground">
-          <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Where it came from</h3>
-        </div>
+      <section className="rounded-lg border border-line bg-card">
+        <div aria-hidden="true" className="deed-band bg-[hsl(199_60%_45%)]" />
+        <h3 className="px-5 pb-ds-xs pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Where from</h3>
         {sources.length === 0 ? (
-          <p className="p-ds-md font-body text-[14px] text-muted-foreground">No deposits yet this month.</p>
+          <p className="px-5 pb-5 pt-ds-sm font-body text-[14px] text-muted-foreground">Nothing came in during {monthName}.</p>
         ) : (
-          <ul className="divide-y-2 divide-foreground/15">
-            {sources.map((g, index) => {
-              const id = `${g.kind}|${g.source}`
-              const expanded = openSource === id
-              return (
-                <li key={id} data-index={index}>
-                  <button
-                    type="button"
-                    aria-expanded={expanded}
-                    onClick={() => setOpenSource(expanded ? null : id)}
-                    className="group flex min-h-[56px] w-full items-center justify-between gap-ds-sm px-ds-md py-ds-sm text-left active:bg-muted"
-                  >
-                    <div className="flex min-w-0 items-center gap-ds-sm">
-                      <span
-                        data-kind={g.kind}
-                        className="shrink-0 rounded-sm border-2 border-foreground bg-background px-1.5 font-caption text-[11px] uppercase data-[kind=payroll]:bg-success data-[kind=payroll]:text-success-foreground data-[kind=peer]:bg-[hsl(199_60%_45%)] data-[kind=peer]:text-primary-foreground"
-                      >
-                        {g.kind}
-                      </span>
-                      <span className="truncate font-body text-body">{g.source}</span>
-                    </div>
-                    <span className="flex shrink-0 items-center gap-ds-xs font-caption text-[15px] font-bold text-success">
-                      {fmt(g.total)}
-                      <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-aria-expanded:rotate-180" strokeWidth={3} />
-                    </span>
-                  </button>
-                  {expanded ? (
-                    <ul className="divide-y-2 divide-foreground/10 bg-muted">
-                      {g.entries.map((e, i) => (
-                        <li key={e.transaction_id} data-index={i} className="flex items-center justify-between gap-ds-sm px-ds-md py-ds-xs">
-                          <span className="font-caption text-caption text-muted-foreground">{shortDate(e.date)}</span>
-                          <span className="font-caption text-caption tabular-nums">{fmt2(e.amount)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              )
-            })}
+          <ul className="divide-y divide-line-soft">
+            {sources.map((g) => (
+              <li key={`${g.kind}|${g.source}`} className="space-y-ds-xs px-5 py-ds-md">
+                <div className="flex items-baseline justify-between gap-ds-sm">
+                  <span className="truncate font-body text-body font-bold">{g.source}</span>
+                  <span className="shrink-0 font-caption text-[15px] font-bold text-success tabular-nums">{fmt2(g.total)}</span>
+                </div>
+                <ul>
+                  {g.entries.map((e) => (
+                    <li key={e.transaction_id} className="flex justify-between gap-ds-sm font-body text-caption text-muted-foreground tabular-nums">
+                      <span>{shortDate(e.date)}</span>
+                      {g.entries.length > 1 ? <span className="font-caption">{fmt2(e.amount)}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
-      </section>
-
-      <section className="border-4 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)]">
-        <div className="flex items-center justify-between gap-ds-sm border-b-4 border-foreground bg-[hsl(24.4_48.7%_36.7%)] px-ds-md py-ds-sm text-primary-foreground">
-          <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Pattern</h3>
-        </div>
-        <div className="p-ds-md">
-          {pattern.count === 0 ? (
-            <p className="font-body text-[14px] text-muted-foreground">No deposits seen yet.</p>
-          ) : (
-            <p className="font-body text-[14px]">
-              {pattern.count} deposits in 90 days
-              {pattern.avgGapDays !== null ? ` · about every ${Math.max(1, Math.round(pattern.avgGapDays))} days` : ""} · avg {fmt(pattern.avgAmount)}
-            </p>
-          )}
-        </div>
       </section>
     </div>
   )

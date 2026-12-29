@@ -1,0 +1,91 @@
+/* Hand-written board theme. global.css is compiler output, so softer lines and press feedback live here. */
+@import "./global.css";
+
+:root {
+  /* Lines: the thin printed rule of a game board, a green-black rather than pure black. */
+  --line: color-mix(in srgb, var(--foreground) 68%, var(--background));
+  /* Dividers only, never the sole affordance of a control. */
+  --line-soft: color-mix(in srgb, var(--muted-foreground) 26%, transparent);
+  --border: var(--line);
+  --input: var(--line);
+}
+
+@theme inline {
+  /* Board spaces and title deeds are square. */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+}
+
+
+@layer components {
+  /* The property colour across the top of a space, ruled off from what is under it. */
+  .deed-band {
+    height: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  /* The name plate from the middle of the board. */
+  .name-plate {
+    display: inline-block;
+    background: var(--primary);
+    color: #fff;
+    border: 2px solid #fff;
+    outline: 1px solid var(--line);
+    padding: 7px 14px 6px;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+}
+
+@layer base {
+  /* Keeps scrolled content out from under the status bar in the home screen app. Sheets (z-50) sit above it. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background: var(--background);
+    z-index: 35;
+  }
+  :focus-visible {
+    outline: 3px solid var(--foreground);
+    outline-offset: 2px;
+  }
+  /* Base layer, so components with their own transition utilities keep theirs. */
+  button,
+  a.ds-button {
+    transition:
+      scale 120ms ease-out,
+      background-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+}
+
+/* Press feedback for every button and tappable row. Unlayered so it beats component classes. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active,
+  a.ds-button:active,
+  label:has(input[type="checkbox"]):active {
+    scale: 0.97;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a.ds-button {
+    transition: none;
+  }
+}
+
+/* .ds-button sets its own transition list, which does not include scale. */
+@layer components {
+  .ds-button {
+    transition: scale 120ms ease-out, background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease, transform 80ms ease;
+  }
+}

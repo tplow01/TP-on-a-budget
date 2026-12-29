@@ -52,19 +52,19 @@ export function MfaSection({ enabled, onChanged }: Props) {
   }
 
   return (
-    <section className="border-4 border-foreground bg-card" data-oid="173d4dbc18" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-      <div className="m-ds-xs flex items-center gap-ds-sm border-2 border-foreground bg-secondary px-ds-md py-ds-sm text-secondary-foreground" data-oid="dde21d40e4" data-oid-text-editable="false" data-oid-text-source="expression:d5103b33b20a|element:h3|element:span">
-        {enabled ? <ShieldCheck className="size-5" strokeWidth={2.5} data-oid="434bb8a7ce" /> : <ShieldOff className="size-5" strokeWidth={2.5} data-oid="69ef1a21cf" />}
-        <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]" data-oid="d534b1dd87">Two-step verification</h3>
-        <span data-on={enabled} className="ml-auto rounded-sm border-2 border-foreground bg-card px-1.5 font-caption text-[11px] uppercase text-foreground data-[on=true]:bg-success data-[on=true]:text-success-foreground" data-oid="02a302ccc1">
+    <section className="rounded-lg border border-line bg-card">
+      <div aria-hidden="true" className="deed-band bg-secondary" />
+      <div className="flex items-baseline justify-between gap-ds-sm px-5 pt-5">
+        <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Two-step verification</h3>
+        <span data-on={enabled} className="font-body text-caption text-muted-foreground data-[on=true]:text-success">
           {enabled ? "On" : "Off"}
         </span>
       </div>
-      <div className="space-y-ds-sm p-ds-md" data-oid="ce605ae717" data-oid-text-editable="false" data-oid-text-source="expression:7f6ff5d9354c|expression:72c51f5cbf8a">
+      <div className="space-y-ds-sm p-5" data-oid="ce605ae717" data-oid-text-editable="false" data-oid-text-source="expression:7f6ff5d9354c|expression:72c51f5cbf8a">
         {enabled ? (
           <>
             <p className="font-body text-[14px] leading-snug text-muted-foreground" data-oid="919cdfb0d7">You'll be asked for a code from your authenticator app each time you sign in.</p>
-            <button type="button" disabled={busy} onClick={() => void turnOff()} className="ds-button min-h-[52px] w-full border-2 border-foreground bg-card text-primary" data-oid="c86294c379">
+            <button type="button" disabled={busy} onClick={() => void turnOff()} className="ds-button min-h-[52px] w-full border border-line bg-card text-primary" data-oid="c86294c379">
               <ShieldOff className="size-5" strokeWidth={2.5} data-oid="32ce301cb6" />
               Turn off
             </button>
@@ -72,10 +72,10 @@ export function MfaSection({ enabled, onChanged }: Props) {
         ) : enroll ? (
           <>
             <p className="font-body text-[14px] leading-snug" data-oid="f8bdf7de64">Scan this in Google Authenticator, 1Password or Authy (or tap the code below to copy it), then enter the 6-digit code.</p>
-            <div className="mx-auto size-44 border-4 border-foreground bg-popover p-ds-xs" data-oid="f5dd25b609">
+            <div className="mx-auto size-44 rounded-lg bg-popover p-ds-xs" data-oid="f5dd25b609">
               <img src={enroll.qr} alt="Authenticator QR code" className="size-full" data-oid="f3b95c9a1d" />
             </div>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(enroll.secret)} className="block min-h-[44px] w-full break-all rounded-md border-2 border-dashed border-foreground px-ds-sm text-center font-caption text-caption" data-oid="9f20f407fc">
+            <button type="button" onClick={() => void navigator.clipboard?.writeText(enroll.secret)} className="block min-h-[44px] w-full break-all rounded-lg border border-dashed border-line px-ds-sm text-center font-body text-caption" data-oid="9f20f407fc">
               {enroll.secret}
             </button>
             <input
@@ -87,9 +87,9 @@ export function MfaSection({ enabled, onChanged }: Props) {
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               placeholder="123456"
-              className="ds-input min-h-[56px] w-full rounded-md border-2 border-foreground bg-card px-ds-md font-caption text-[22px] tracking-[0.35em]" data-oid="55b0e569c1"
+              className="ds-input min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-md font-body text-[22px] tracking-[0.35em]" data-oid="55b0e569c1"
             />
-            <button type="button" disabled={busy || code.length !== 6} onClick={() => void confirm()} className="ds-button ds-button-primary min-h-[56px] w-full border-2 border-foreground" data-oid="d01e0bdb24" data-oid-text-editable="false">
+            <button type="button" disabled={busy || code.length !== 6} onClick={() => void confirm()} className="ds-button ds-button-primary min-h-[56px] w-full border border-line" data-oid="d01e0bdb24" data-oid-text-editable="false">
               <ShieldCheck className="size-5" strokeWidth={2.5} data-oid="1c1896801d" />
               {busy ? "Checking…" : "Confirm"}
             </button>
@@ -97,13 +97,13 @@ export function MfaSection({ enabled, onChanged }: Props) {
         ) : (
           <>
             <p className="font-body text-[14px] leading-snug text-muted-foreground" data-oid="1b248e5506">Add a code from an authenticator app at sign-in. Required before you connect a bank.</p>
-            <button type="button" disabled={busy} onClick={() => void start()} className="ds-button ds-button-secondary min-h-[52px] w-full border-2 border-foreground" data-oid="43e091ce94" data-oid-text-editable="false">
+            <button type="button" disabled={busy} onClick={() => void start()} className="ds-button ds-button-secondary min-h-[52px] w-full border border-line" data-oid="43e091ce94" data-oid-text-editable="false">
               <ShieldCheck className="size-5" strokeWidth={2.5} data-oid="a14a7e8a7a" />
               {busy ? "Starting…" : "Turn on"}
             </button>
           </>
         )}
-        {error ? <p className="border-2 border-foreground bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="49db1cb3de">{error}</p> : null}
+        {error ? <p className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="49db1cb3de">{error}</p> : null}
       </div>
     </section>
   )

@@ -2,7 +2,8 @@ import { useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight, Receipt } from "lucide-react"
 import { cn } from "@vibe/ui"
 import { categoryById, fmt, fmt2, type CategoryId } from "../../lib/budget"
-import { categoryOf, purchaseDate, type CategoryOverrides, type Txn } from "../../lib/transactions"
+import { categoryOf, labelOf, purchaseDate, type CategoryOverrides, type Txn } from "../../lib/transactions"
+import { LabelIcon } from "./icons"
 
 type View = "day" | "week" | "month"
 
@@ -90,17 +91,18 @@ export function DailySpend({ txs, overrides }: { txs: Txn[]; overrides: Category
   if (txs.length === 0) return null
 
   return (
-    <section className="border-4 border-foreground bg-card shadow-[4px_4px_0_0_var(--foreground)]" data-oid="d1234a0001" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-      <div className="flex items-center justify-between gap-ds-sm border-b-4 border-foreground px-ds-md py-ds-sm" data-oid="d1234a0002">
-        <h2 className="font-heading text-heading font-extrabold uppercase" data-oid="d1234a0003">Daily spend</h2>
-        <div className="flex gap-1 rounded-sm border-2 border-foreground p-0.5" data-oid="d1234a0004">
+    <section className="rounded-lg border border-line bg-card" data-oid="d1234a0001" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
+      <div aria-hidden="true" className="deed-band bg-[hsl(262_55%_55%)]" />
+      <div className="flex flex-wrap items-center justify-between gap-ds-sm px-5 pt-ds-md" data-oid="d1234a0002">
+        <h2 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]" data-oid="d1234a0003">Daily spend</h2>
+        <div className="flex gap-1" data-oid="d1234a0004">
           {(["day", "week", "month"] as View[]).map((v) => (
             <button
               key={v}
               type="button"
               aria-pressed={view === v}
               onClick={() => setView(v)}
-              className="rounded-sm px-2 py-1 font-label text-[11px] font-bold uppercase tracking-[0.04em] text-muted-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+              className="min-h-11 min-w-11 rounded-lg px-2 font-label text-[12px] capitalize text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
               data-oid="d1234a0005"
             >
               {v}
@@ -110,32 +112,33 @@ export function DailySpend({ txs, overrides }: { txs: Txn[]; overrides: Category
       </div>
 
       <div className="flex items-center justify-between gap-ds-sm px-ds-md pt-ds-sm" data-oid="d1234a0006">
-        <button type="button" aria-label="Previous" disabled={!canGoBack} onClick={() => step(-1)} className="flex size-10 items-center justify-center rounded-md text-foreground disabled:opacity-30" data-oid="d1234a0007">
+        <button type="button" aria-label="Previous" disabled={!canGoBack} onClick={() => step(-1)} className="flex size-11 items-center justify-center rounded-md text-foreground disabled:opacity-30" data-oid="d1234a0007">
           <ChevronLeft className="size-5" strokeWidth={2.5} data-oid="d1234a0008" />
         </button>
         <div className="text-center" data-oid="d1234a0009">
-          <p className="font-label text-[14px] font-extrabold uppercase tracking-[0.04em]" data-oid="d1234a0010">{periodLabel}</p>
+          <p className="font-label text-[14px]" data-oid="d1234a0010">{periodLabel}</p>
           {anchor.getTime() !== today.getTime() || view !== "day" ? (
-            <button type="button" onClick={() => goToDay(today)} className="font-caption text-caption text-muted-foreground underline" data-oid="d1234a0011">
+            <button type="button" onClick={() => goToDay(today)} className="min-h-11 px-ds-sm font-body text-caption text-muted-foreground underline" data-oid="d1234a0011">
               Jump to today
             </button>
           ) : null}
         </div>
-        <button type="button" aria-label="Next" disabled={!canGoForward} onClick={() => step(1)} className="flex size-10 items-center justify-center rounded-md text-foreground disabled:opacity-30" data-oid="d1234a0012">
+        <button type="button" aria-label="Next" disabled={!canGoForward} onClick={() => step(1)} className="flex size-11 items-center justify-center rounded-md text-foreground disabled:opacity-30" data-oid="d1234a0012">
           <ChevronRight className="size-5" strokeWidth={2.5} data-oid="d1234a0013" />
         </button>
       </div>
 
       {view === "day" ? (
-        <div className="p-ds-md" data-oid="d1234a0014">
+        <div className="px-5 pb-5 pt-ds-sm" data-oid="d1234a0014">
           <p className="font-display text-[34px] font-black leading-none" data-oid="d1234a0015">{fmt2(dayData.total)}</p>
           {dayData.spends.length === 0 ? (
             <p className="mt-ds-sm font-body text-[14px] text-muted-foreground" data-oid="d1234a0016">Nothing spent this day.</p>
           ) : (
-            <ul className="mt-ds-sm divide-y-2 divide-foreground/10" data-oid="d1234a0017">
+            <ul className="mt-ds-sm divide-y divide-line-soft" data-oid="d1234a0017">
               {dayData.spends.map(({ t, amt, cat }) => (
                 <li key={t.transaction_id} className="flex items-center gap-ds-sm py-ds-xs" data-oid="d1234a0018" data-oid-shared="true">
-                  <span aria-hidden="true" className={cn("size-3 shrink-0 border-2 border-foreground", categoryById(cat as CategoryId).band)} data-oid="d1234a0019" data-oid-shared="true" data-oid-classname-dynamic="true" />
+                  <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", categoryById(cat as CategoryId).band)} data-oid="d1234a0019" data-oid-shared="true" data-oid-classname-dynamic="true" />
+                  <LabelIcon label={labelOf(t, overrides) ?? "unsorted"} className="size-5 shrink-0 text-muted-foreground" />
                   <p className="min-w-0 flex-1 truncate font-body text-[14px]" data-oid="d1234a0020" data-oid-shared="true">{t.merchant_name || t.name || "Unknown merchant"}</p>
                   <p className="shrink-0 font-caption text-[14px] font-bold" data-oid="d1234a0021" data-oid-shared="true">{fmt2(amt)}</p>
                 </li>
@@ -146,15 +149,15 @@ export function DailySpend({ txs, overrides }: { txs: Txn[]; overrides: Category
       ) : null}
 
       {view === "week" ? (
-        <div className="p-ds-md" data-oid="d1234a0022">
+        <div className="px-5 pb-5 pt-ds-sm" data-oid="d1234a0022">
           <p className="font-display text-[28px] font-black leading-none" data-oid="d1234a0023">{fmt2(weekTotal)}</p>
           <div className="mt-ds-md flex items-end justify-between gap-ds-xs" data-oid="d1234a0024">
             {weekDays.map((d, i) => (
               <button key={i} type="button" onClick={() => goToDay(d.date)} className="flex flex-1 flex-col items-center gap-ds-xs" data-oid="d1234a0025" data-oid-shared="true">
-                <div className="flex h-20 w-full flex-col justify-end overflow-hidden rounded-sm border-2 border-foreground bg-background" data-oid="d1234a0026" data-oid-shared="true">
+                <div className="flex h-20 w-full flex-col justify-end overflow-hidden rounded-lg bg-muted" data-oid="d1234a0026" data-oid-shared="true">
                   <div data-today={d.date.getTime() === today.getTime()} className="w-full bg-secondary data-[today=true]:bg-primary" style={{ height: `${Math.max(4, (d.total / weekMax) * 100)}%` }} data-oid="d1234a0027" data-oid-shared="true" data-oid-style-dynamic="height" />
                 </div>
-                <p className="font-caption text-[10px] uppercase text-muted-foreground" data-oid="d1234a0028" data-oid-shared="true">{d.date.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2)}</p>
+                <p className="font-body text-[11px] text-muted-foreground" data-oid="d1234a0028" data-oid-shared="true">{d.date.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2)}</p>
                 <p className="font-caption text-[11px] font-bold" data-oid="d1234a0029" data-oid-shared="true">{d.total > 0 ? fmt(d.total) : "—"}</p>
               </button>
             ))}
@@ -163,11 +166,11 @@ export function DailySpend({ txs, overrides }: { txs: Txn[]; overrides: Category
       ) : null}
 
       {view === "month" ? (
-        <div className="p-ds-md" data-oid="d1234a0030">
+        <div className="px-ds-sm pb-5 pt-ds-sm" data-oid="d1234a0030">
           <p className="font-display text-[28px] font-black leading-none" data-oid="d1234a0031">{fmt2(monthTotal)}</p>
-          <div className="mt-ds-md grid grid-cols-7 gap-1" data-oid="d1234a0032">
+          <div className="mt-ds-md grid grid-cols-7 gap-0.5" data-oid="d1234a0032">
             {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
-              <p key={i} className="text-center font-caption text-[10px] uppercase text-muted-foreground" data-oid="d1234a0033" data-oid-shared="true">{w}</p>
+              <p key={i} className="text-center font-body text-[11px] text-muted-foreground" data-oid="d1234a0033" data-oid-shared="true">{w}</p>
             ))}
             {monthCells.map((c, i) => {
               const intensity = c.total / monthMax
@@ -178,13 +181,13 @@ export function DailySpend({ txs, overrides }: { txs: Txn[]; overrides: Category
                   onClick={() => goToDay(c.date)}
                   data-in-month={c.inMonth}
                   data-today={c.date.getTime() === today.getTime()}
-                  className="flex aspect-square flex-col items-center justify-center rounded-sm border-2 border-foreground/20 font-caption text-[11px] data-[in-month=false]:opacity-30 data-[today=true]:border-foreground"
+                  className="flex aspect-square flex-col items-center justify-center rounded-lg border border-transparent font-body text-[11px] data-[in-month=false]:opacity-30 data-[today=true]:border-foreground"
                   style={{ backgroundColor: c.total > 0 ? `color-mix(in srgb, var(--primary) ${Math.round(15 + intensity * 70)}%, var(--card))` : undefined }}
                   data-oid="d1234a0034"
                   data-oid-shared="true"
                 >
                   <span className="font-bold" data-oid="d1234a0035" data-oid-shared="true">{c.date.getDate()}</span>
-                  {c.total > 0 ? <span className="text-[9px]" data-oid="d1234a0036" data-oid-shared="true">{fmt(c.total)}</span> : null}
+                  {c.total > 0 ? <span className="font-caption text-[9px]" data-oid="d1234a0036" data-oid-shared="true">{fmt(c.total)}</span> : null}
                 </button>
               )
             })}
@@ -192,7 +195,7 @@ export function DailySpend({ txs, overrides }: { txs: Txn[]; overrides: Category
         </div>
       ) : null}
 
-      <p className="flex items-center gap-1.5 border-t-2 border-dashed border-foreground px-ds-md py-ds-sm font-caption text-caption text-muted-foreground" data-oid="d1234a0037">
+      <p className="flex items-center gap-1.5 border-t border-line-soft mx-5 py-ds-md font-body text-caption text-muted-foreground" data-oid="d1234a0037">
         <Receipt className="size-3.5" strokeWidth={2.5} data-oid="d1234a0038" />
         Only covers the last {DAYS_FETCHED} days of bank history.
       </p>

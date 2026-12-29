@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { usePlaidLink } from "react-plaid-link"
-import { Landmark, Plus, RefreshCw, Unlink } from "lucide-react"
+import { Plus, RefreshCw, Unlink } from "lucide-react"
 import { fmt2 } from "../../lib/budget"
 import { Link } from "react-router-dom"
 import { supabase } from "../../lib/supabase"
@@ -126,22 +126,20 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
   const banks = Array.from(new Map(accounts.map((a) => [a.item_id, a.institution ?? "Bank"])).entries())
 
   return (
-    <section className="border-4 border-foreground bg-card" data-oid="0c14f092b8" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-      <div className="m-ds-xs flex items-center gap-ds-sm border-2 border-foreground bg-success px-ds-md py-ds-sm text-success-foreground" data-oid="46f7a59570">
-        <Landmark className="size-5" strokeWidth={2.5} data-oid="1013e606a7" />
-        <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]" data-oid="92f3f2fa3b">Bank accounts</h3>
-      </div>
+    <section className="rounded-lg border border-line bg-card">
+      <div aria-hidden="true" className="deed-band bg-success" />
+      <h3 className="px-5 pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Bank accounts</h3>
 
-      <div className="space-y-ds-md p-ds-md" data-oid="a782c93308" data-oid-text-editable="false" data-oid-text-source="expression:22524e85f18e|expression:3bad8c11a5a3|expression:9345748c6d61|expression:a3358cfbca28|element:button|expression:65cc46b2018f|expression:9cb002c7b845">
+      <div className="space-y-ds-md p-5" data-oid="a782c93308" data-oid-text-editable="false" data-oid-text-source="expression:22524e85f18e|expression:3bad8c11a5a3|expression:9345748c6d61|expression:a3358cfbca28|element:button|expression:65cc46b2018f|expression:9cb002c7b845">
         {accounts.length === 0 ? (
           <p className="font-body text-[14px] leading-snug text-muted-foreground" data-oid="53c177c8a0">
             Link a bank to fill in My money automatically from your checking and savings balances.
           </p>
         ) : (
           banks.map(([itemId, institution]) => (
-            <div key={itemId} className="border-2 border-foreground" data-oid="2f8e671fa8" data-oid-shared="true" data-oid-instance-targetable="true">
-              <div className="flex items-center justify-between gap-ds-sm border-b-2 border-foreground bg-background px-ds-sm py-ds-xs" data-oid="ff1d901f2b" data-oid-shared="true" data-oid-instance-targetable="true">
-                <h4 className="truncate font-label text-label font-extrabold uppercase" data-oid="782f745668" data-oid-shared="true" data-oid-instance-targetable="true">{institution}</h4>
+            <div key={itemId} className="border-b border-line-soft" data-oid="2f8e671fa8" data-oid-shared="true" data-oid-instance-targetable="true">
+              <div className="flex items-center justify-between gap-ds-sm" data-oid="ff1d901f2b" data-oid-shared="true" data-oid-instance-targetable="true">
+                <h4 className="truncate font-label text-label" data-oid="782f745668" data-oid-shared="true" data-oid-instance-targetable="true">{institution}</h4>
                 <button
                   type="button"
                   disabled={busy !== null}
@@ -150,19 +148,19 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
                       void run("Disconnecting", async () => apply((await disconnectItem(itemId)).accounts))
                   }}
                   aria-label={`Disconnect ${institution}`}
-                  className="flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-primary hover:text-primary-foreground" data-oid="4d97ade7dd" data-oid-shared="true" data-oid-instance-targetable="true"
+                  className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary hover:text-primary-foreground" data-oid="4d97ade7dd" data-oid-shared="true" data-oid-instance-targetable="true"
                 >
                   <Unlink className="size-4" strokeWidth={2.5} data-oid="29f254b504" data-oid-shared="true" data-oid-instance-targetable="true" />
                 </button>
               </div>
-              <ul className="divide-y-2 divide-foreground/15" data-oid="f99963cde8" data-oid-shared="true" data-oid-instance-targetable="true">
+              <ul className="divide-y divide-line-soft" data-oid="f99963cde8" data-oid-shared="true" data-oid-instance-targetable="true">
                 {accounts
                   .filter((a) => a.item_id === itemId)
                   .map((a, index) => (
-                    <li key={a.account_id} data-index={index} className="flex min-h-[52px] items-center justify-between gap-ds-sm px-ds-sm" data-oid="3f026dae71" data-oid-shared="true">
+                    <li key={a.account_id} data-index={index} className="flex min-h-[52px] items-center justify-between gap-ds-sm" data-oid="3f026dae71" data-oid-shared="true">
                       <div className="min-w-0" data-oid="f2ce96e0dd" data-oid-shared="true">
                         <p className="truncate font-body text-[15px]" data-oid="5ec8e0ea69" data-oid-shared="true">{a.name}</p>
-                        <p className="font-caption text-caption text-muted-foreground" data-oid="8ad4e2f0f2" data-oid-shared="true" data-oid-text-editable="false" data-oid-text-source="expression:488191a1de0b|expression:2de59a963564">
+                        <p className="font-body text-caption text-muted-foreground" data-oid="8ad4e2f0f2" data-oid-shared="true" data-oid-text-editable="false" data-oid-text-source="expression:488191a1de0b|expression:2de59a963564">
                           {a.subtype ?? a.type}
                           {a.mask ? ` ···${a.mask}` : ""}
                         </p>
@@ -176,20 +174,20 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
         )}
 
         {accounts.length > 0 ? (
-          <p className="font-caption text-caption text-muted-foreground" data-oid="4612470860" data-oid-text-editable="false" data-oid-text-source="text|expression:4bd3c7ae7011|text">
-            Checking + savings total {fmt2(cashTotal(accounts))} — used as My money.
+          <p className="font-body text-caption text-muted-foreground" data-oid="4612470860" data-oid-text-editable="false" data-oid-text-source="text|expression:4bd3c7ae7011|text">
+            Checking + savings total <span className="font-caption">{fmt2(cashTotal(accounts))}</span> — used as My money.
           </p>
         ) : null}
 
         {!mfaReady ? (
-          <p className="border-2 border-foreground bg-warning px-ds-sm py-ds-xs font-body text-[14px] leading-snug text-warning-foreground" data-oid="373417fbb1">
+          <p className="font-body text-[14px] font-bold leading-snug" data-oid="373417fbb1">
             Turn on two-step verification above before connecting a bank. It keeps your bank data safe if your email is ever compromised.
           </p>
         ) : null}
 
         {consentOpen ? (
-          <div className="space-y-ds-sm border-2 border-foreground bg-background p-ds-sm" data-oid="e72f1d938c">
-            <h4 className="font-label text-label font-extrabold uppercase" data-oid="ef4c562038">Before you connect</h4>
+          <div className="space-y-ds-sm border-t border-line-soft pt-ds-md" data-oid="e72f1d938c">
+            <h4 className="font-label text-label" data-oid="ef4c562038">Before you connect</h4>
             <ul className="list-disc space-y-ds-xs pl-ds-lg font-body text-[14px] leading-snug" data-oid="11e74cb19e">
               <li data-oid="0dc150b128">We use Plaid to connect to your bank. Your bank login goes to Plaid and your bank, never to this app.</li>
               <li data-oid="711ed2d625">We'll store account names, the last 4 digits, balances and transactions to show your budget.</li>
@@ -205,13 +203,13 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
               </span>
             </label>
             <div className="grid grid-cols-2 gap-ds-sm" data-oid="69e3421ae8">
-              <button type="button" onClick={() => setConsentOpen(false)} className="ds-button min-h-[52px] border-2 border-foreground bg-card" data-oid="3b2466db42">Cancel</button>
-              <button type="button" disabled={!agreed || busy !== null} onClick={() => void agreeAndConnect()} className="ds-button ds-button-primary min-h-[52px] border-2 border-foreground" data-oid="513f2c522d">Agree</button>
+              <button type="button" onClick={() => setConsentOpen(false)} className="ds-button min-h-[52px] border border-line bg-card" data-oid="3b2466db42">Cancel</button>
+              <button type="button" disabled={!agreed || busy !== null} onClick={() => void agreeAndConnect()} className="ds-button ds-button-primary min-h-[52px] border border-line" data-oid="513f2c522d">Agree</button>
             </div>
           </div>
         ) : null}
 
-        <button type="button" disabled={busy !== null || !mfaReady || consentOpen} onClick={() => void connect()} className="ds-button ds-button-primary min-h-[56px] w-full border-2 border-foreground" data-oid="62e7e6f7a6" data-oid-text-editable="false">
+        <button type="button" disabled={busy !== null || !mfaReady || consentOpen} onClick={() => void connect()} className="ds-button ds-button-primary min-h-[56px] w-full border border-line" data-oid="62e7e6f7a6" data-oid-text-editable="false">
           <Plus className="size-5" strokeWidth={3} data-oid="35aa63c22c" />
           {busy === "Opening" || busy === "Linking" ? `${busy}…` : accounts.length ? "Connect another bank" : "Connect bank"}
         </button>
@@ -220,14 +218,14 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
             type="button"
             disabled={busy !== null}
             onClick={() => void run("Refreshing", async () => apply((await refreshAccounts()).accounts))}
-            className="ds-button ds-button-secondary min-h-[56px] w-full border-2 border-foreground" data-oid="f2751337b2" data-oid-text-editable="false"
+            className="ds-button ds-button-secondary min-h-[56px] w-full border border-line" data-oid="f2751337b2" data-oid-text-editable="false"
           >
             <RefreshCw className="size-5" strokeWidth={2.5} data-oid="2de3e1c623" />
             {busy === "Refreshing" ? "Refreshing…" : "Refresh balances"}
           </button>
         ) : null}
 
-        {error ? <p className="border-2 border-foreground bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="5fe26bb5ad">{error}</p> : null}
+        {error ? <p className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="5fe26bb5ad">{error}</p> : null}
       </div>
     </section>
   )
