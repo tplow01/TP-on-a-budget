@@ -54,7 +54,7 @@ export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => 
           <span aria-hidden="true" className={`deed-band w-full ${band}`} />
           {/* landing spot for the token */}
           <span aria-hidden="true" className="h-10" />
-          <Icon className="size-6" strokeWidth={1.75} />
+          <Icon className="size-7" strokeWidth={1.2} />
           <span className="mt-1 font-label text-[11px] font-extrabold uppercase leading-none tracking-[0.08em]">{label}</span>
         </button>
       ))}
