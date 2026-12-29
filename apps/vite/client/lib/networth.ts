@@ -105,30 +105,6 @@ export function balanceOn(a: BankAccount, day: string, txs: Txn[], snaps: Snapsh
   return now + after
 }
 
-/** The same days as `series`, split into cash / investments / credit (manual accounts held flat). */
-export function bucketSeries(
-  series: Array<{ day: string }>,
-  accounts: BankAccount[],
-  manual: ManualAccount[],
-  txs: Txn[],
-  snaps: Snapshot[],
-): Array<Record<Bucket, number>> {
-  const flat = totalOf([], manual).byBucket
-  return series.map(({ day }) => {
-    const out: Record<Bucket, number> = { ...flat }
-    for (const a of accounts) out[bucketOf(a.type)] += balanceOn(a, day, txs, snaps)
-    return out
-  })
-}
-
-export function monthDelta(series: Array<{ day: string; total: number }>, today: Date = new Date()): number | null {
-  const prefix = iso(today).slice(0, 7)
-  const first = series.find((s) => s.day.startsWith(prefix))
-  const last = series[series.length - 1]
-  if (!first || !last) return null
-  return last.total - first.total
-}
-
 export async function readSnapshots(sinceIso: string): Promise<Snapshot[]> {
   if (!supabase) return []
   const { data, error } = await supabase
@@ -136,8 +112,8 @@ export async function readSnapshots(sinceIso: string): Promise<Snapshot[]> {
     .select("account_id, day, current, available, type")
     .gte("day", sinceIso)
     .order("day", { ascending: true })
-  if (error || !data) return []
-  return data.map((r) => ({
+  if (error) throw error
+  return (data ?? []).map((r) => ({
     ...r,
     current: r.current == null ? null : Number(r.current),
     available: r.available == null ? null : Number(r.available),
@@ -147,8 +123,8 @@ export async function readSnapshots(sinceIso: string): Promise<Snapshot[]> {
 export async function readManualAccounts(): Promise<ManualAccount[]> {
   if (!supabase) return []
   const { data, error } = await supabase.from("manual_accounts").select("id, name, type, balance, updated_at")
-  if (error || !data) return []
-  return data.map((r) => ({ ...r, balance: Number(r.balance) })) as ManualAccount[]
+  if (error) throw error
+  return (data ?? []).map((r) => ({ ...r, balance: Number(r.balance) })) as ManualAccount[]
 }
 
 export async function upsertManualAccount(a: Omit<ManualAccount, "updated_at" | "id"> & { id?: string }): Promise<void> {

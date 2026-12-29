@@ -15,8 +15,15 @@
   --radius-sm: 0;
   --radius-md: 0;
   --radius-lg: 0;
+  --color-pink: #c42a7c;
   --color-line: var(--line);
   --color-line-soft: var(--line-soft);
+  /* The type scale. With text-caption (12), text-label (13) and text-body (16) from DESIGN.md, these are the only sizes. */
+  --text-fine: 0.6875rem;
+  --text-row: 0.9375rem;
+  --text-title: 1.25rem;
+  --text-amount: 1.75rem;
+  --text-figure: 2.75rem;
 }
 
 
@@ -25,6 +32,18 @@
   .deed-band {
     height: 18px;
     border-bottom: 1px solid var(--line);
+  }
+  /* The name of a card. One style everywhere. */
+  .card-title {
+    font-family: var(--font-label);
+    font-size: var(--text-row);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  /* Over a limit. Striped, because Shopping's own colour is the same red. */
+  .bar-over {
+    background: repeating-linear-gradient(135deg, var(--primary) 0 5px, color-mix(in srgb, var(--primary) 55%, #fff) 5px 9px);
   }
   /* The name plate from the middle of the board. */
   .name-plate {
@@ -52,6 +71,9 @@
     height: env(safe-area-inset-top);
     background: var(--background);
     z-index: 35;
+  }
+  input[type="checkbox"] {
+    accent-color: var(--primary);
   }
   :focus-visible {
     outline: 3px solid var(--foreground);
@@ -86,6 +108,12 @@
 /* .ds-button sets its own transition list, which does not include scale. */
 @layer components {
   .ds-button {
+    min-height: 52px;
+    gap: var(--ds-space-sm);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: normal;
     transition: scale 120ms ease-out, background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease, transform 80ms ease;
   }
 }

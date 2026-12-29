@@ -1,4 +1,4 @@
-import { labelOf, peerApp, purchaseDate, type CategoryOverrides, type Txn } from "./transactions"
+import { isPeerPayment, labelOf, purchaseDate, type CategoryOverrides, type Txn } from "./transactions"
 
 const DAY = 86400000
 const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY
@@ -7,7 +7,7 @@ const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1,
 export function isUnknown(t: Txn, overrides: CategoryOverrides): boolean {
   if (overrides[t.transaction_id]) return false
   const label = labelOf(t, overrides)
-  return label === "unsorted" || (label !== null && peerApp(t) !== null)
+  return label === "unsorted" || (label !== null && isPeerPayment(t))
 }
 
 /**

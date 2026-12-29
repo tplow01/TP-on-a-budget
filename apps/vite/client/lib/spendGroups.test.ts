@@ -37,4 +37,12 @@ describe("spendGroups", () => {
     expect(spendMonths(txs, now)).toEqual(["2026-10", "2026-11", "2026-12"])
     expect(placesIn(eating(txs).rows).map((p) => [p.name, p.total, p.rows.length])).toEqual([["Taqueria", 40, 1], ["Chipotle", 17, 2]])
   })
+
+  it("takes shop refunds off totals and lists them", () => {
+    const txs = [food("2026-12-02", 30), food("2026-12-05", -90, "Taqueria")]
+    const g = eating(txs)
+    expect(g.total).toBe(-60)
+    expect(g.rows).toHaveLength(2)
+    expect(placesIn(g.rows).map((p) => [p.name, p.total])).toEqual([["Chipotle", 30], ["Taqueria", -90]])
+  })
 })

@@ -12,20 +12,20 @@ export function SaveAlert({ failure, onRetry, onDismiss }: Props) {
   if (!failure) return null
   const { seq, merchant, partial, id, label, applyToMerchant } = failure
   // The buttons remove the alert they sit in, so hand focus to the current tab rather than losing it.
-  const keepFocus = () => document.querySelector<HTMLElement>('nav[aria-label="Budget sections"] [aria-selected="true"]')?.focus()
+  const keepFocus = () => document.querySelector<HTMLElement>('nav[aria-label="Budget sections"] [aria-current="page"]')?.focus()
   return (
-    <div role="alert" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+88px)] z-[48] mx-auto w-full max-w-[480px] px-ds-md">
-      <div className="space-y-ds-xs rounded-lg border border-line bg-card p-ds-sm text-foreground">
-        <p className="font-body text-[14px] font-bold text-primary">
+    <div role="alert" className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+118px)] z-[48] mx-auto w-full max-w-[480px] px-ds-md">
+      <div className="space-y-ds-xs border border-line bg-card p-ds-sm text-foreground">
+        <p className="font-body text-row font-bold text-primary">
           {partial
             ? `Only part of “${labelById(label).name}” for ${merchant} saved.`
             : `Couldn't save “${labelById(label).name}” for ${merchant}. The change was undone.`}
         </p>
         <div className="flex gap-ds-sm">
-          <button type="button" onClick={() => { keepFocus(); onRetry({ id, label, applyToMerchant }) }} className="min-h-[44px] font-label text-[12px] underline">
+          <button type="button" onClick={() => { keepFocus(); onRetry({ id, label, applyToMerchant }) }} className="min-h-[44px] font-label text-caption underline">
             Retry
           </button>
-          <button type="button" onClick={() => { keepFocus(); onDismiss(seq) }} className="min-h-[44px] font-label text-[12px] underline">
+          <button type="button" onClick={() => { keepFocus(); onDismiss(seq) }} className="min-h-[44px] font-label text-caption underline">
             Dismiss
           </button>
         </div>

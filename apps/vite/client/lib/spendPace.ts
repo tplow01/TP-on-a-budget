@@ -1,4 +1,4 @@
-import { categoryOf, purchaseDate, type CategoryOverrides, type Txn } from "./transactions"
+import { categoryOf, purchaseDate, spendAmount, type CategoryOverrides, type Txn } from "./transactions"
 
 const pad = (n: number) => String(n).padStart(2, "0")
 const monthStr = (y: number, m0: number) => `${y}-${pad(m0 + 1)}`
@@ -9,12 +9,10 @@ export function cumulativeSpend(txs: Txn[], overrides: CategoryOverrides | undef
   const key = monthStr(year, month0)
   const perDay = new Array<number>(upTo).fill(0)
   for (const t of txs) {
-    const amt = Number(t.amount)
-    if (!(amt > 0)) continue
     const pd = purchaseDate(t)
     if (pd.slice(0, 7) !== key || !categoryOf(t, overrides)) continue
     const day = Number(pd.slice(8, 10))
-    if (day <= upTo) perDay[day - 1] += amt
+    if (day <= upTo) perDay[day - 1] += spendAmount(t, overrides)
   }
   let run = 0
   return perDay.map((v) => (run += v))

@@ -49,6 +49,9 @@ describe("needsALook", () => {
 })
 
 describe("isUnknown", () => {
+  it("does not ask about a shop paid with PayPal", () => {
+    expect(isUnknown(tx({ name: "PAYPAL *STEAM GAMES", merchant_name: null, pfc_primary: "ENTERTAINMENT", pfc_detailed: "ENTERTAINMENT_VIDEO_GAMES" }), {})).toBe(false)
+  })
   it("is true for unsorted and unanswered peer payments, false once answered or when Plaid placed it", () => {
     const u = tx(unsorted)
     const v = tx({ pfc_primary: "TRANSFER_OUT", pfc_detailed: null, name: "ZELLE PAYMENT" })

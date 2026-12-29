@@ -15,6 +15,13 @@ const DAY = 86400000
 const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY
 const addDays = (iso: string, n: number) => new Date((dayNum(iso) + n) * DAY).toISOString().slice(0, 10)
 
+/** The same day next month, or that month's last day. */
+const addMonth = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number)
+  const end = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m, Math.min(d, end))).toISOString().slice(0, 10)
+}
+
 export function detectRecurring(txs: Txn[], overrides?: CategoryOverrides, now: Date = new Date()): { recurring: RecurringGroup[]; oneOff: Txn[] } {
   const byKey = new Map<string, Txn[]>()
   for (const t of txs) {
@@ -36,14 +43,15 @@ export function detectRecurring(txs: Txn[], overrides?: CategoryOverrides, now: 
     if (sorted.length >= 2 && amounts.every((a) => Math.abs(a - mean) <= mean * 0.15)) {
       const gaps = sorted.slice(1).map((t, i) => dayNum(purchaseDate(t)) - dayNum(purchaseDate(sorted[i])))
       if (gaps.every((g) => g >= 6 && g <= 8)) cadence = "weekly"
-      else if (gaps.every((g) => g >= 25 && g <= 35)) cadence = "monthly"
+      // Two charges a month apart are only a bill if they are the same price.
+      else if (gaps.every((g) => g >= 25 && g <= 35) && (sorted.length >= 3 || Math.abs(amounts[0] - amounts[1]) <= mean * 0.01)) cadence = "monthly"
     }
     if (!cadence) {
       oneOff.push(...sorted)
       continue
     }
     const last = purchaseDate(sorted[sorted.length - 1])
-    const nextExpected = addDays(last, cadence === "weekly" ? 7 : 30)
+    const nextExpected = cadence === "weekly" ? addDays(last, 7) : addMonth(last)
     if (dayNum(nextExpected) < dayNum(todayIso) - 7) {
       oneOff.push(...sorted)
       continue

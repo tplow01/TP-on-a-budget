@@ -29,7 +29,7 @@ export function MfaChallenge({ onVerified, onSignOut }: { onVerified: () => void
   return (
     <main className="min-h-screen bg-background text-foreground" data-oid="b3fb060dc2" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
       <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-ds-md pb-[56px] pt-[calc(env(safe-area-inset-top)+48px)]" data-oid="79a5e7fba8">
-        <section className="rounded-lg border border-line bg-card" data-oid="92de7b896b">
+        <section className=" border border-line bg-card" data-oid="92de7b896b">
           <div aria-hidden="true" className="deed-band bg-secondary" />
           <div className="px-5 pt-5 text-center" data-oid="a9de659377">
             <ShieldCheck className="mx-auto size-8" strokeWidth={2} data-oid="51572675b1" />
@@ -52,14 +52,14 @@ export function MfaChallenge({ onVerified, onSignOut }: { onVerified: () => void
                   if (digits.length === 6) void verify(digits) // full code entered: no extra tap
                 }}
                 placeholder="123456"
-                className="ds-input min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-md font-body text-[24px] tracking-[0.35em]" data-oid="5581404f2f"
+                className="ds-input min-h-[56px] w-full border border-line bg-card px-ds-md font-body text-title tracking-[0.35em]" data-oid="5581404f2f"
               />
             </label>
             <button type="button" disabled={busy || code.length !== 6} onClick={() => void verify()} className="ds-button ds-button-primary min-h-[60px] w-full border border-line" data-oid="4826553dca" data-oid-text-editable="false">
               <ShieldCheck className="size-5" strokeWidth={2.5} data-oid="ad690104f7" />
               {busy ? "Checking…" : "Verify"}
             </button>
-            {error ? <p className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="ab1f438ae9">{error}</p> : null}
+            {error ? <p className=" bg-primary px-ds-sm py-ds-xs font-body text-row text-primary-foreground" data-oid="ab1f438ae9">{error}</p> : null}
           </div>
         </section>
         <button type="button" onClick={onSignOut} className="mt-ds-lg inline-flex min-h-[52px] items-center justify-center gap-ds-xs font-label text-label text-muted-foreground underline underline-offset-4" data-oid="16172f8357">

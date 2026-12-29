@@ -1,7 +1,7 @@
 import type { LabelId } from "./labels"
 import { merchantKey } from "./merchant"
 import { isRuleable, type MerchantRules } from "./rules"
-import { peerApp, type CategoryOverrides, type Txn } from "./transactions"
+import { isPeerPayment, type CategoryOverrides, type Txn } from "./transactions"
 
 /** One saved write: a per-transaction answer (null clears it) or a merchant rule. */
 export type Change = { kind: "txn"; id: string; label: LabelId | null } | { kind: "rule"; key: string; label: LabelId }
@@ -34,7 +34,7 @@ export const emptyRelabelState = (): RelabelState => ({ perTxn: {}, rules: {}, p
 
 /** A merchant rule only makes sense when `withRules` would actually apply it to this charge. */
 export function canRuleTxn(t: Txn): boolean {
-  return isRuleable(merchantKey(t)) && !peerApp(t)
+  return isRuleable(merchantKey(t)) && !isPeerPayment(t)
 }
 
 /** The writes one pick needs, in the order they are saved. */

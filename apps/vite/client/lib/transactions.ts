@@ -1,6 +1,6 @@
 import { supabase } from "./supabase"
 import { emptyCuts, type CategoryId } from "./budget"
-import { BAND_DEFAULT_LABEL, bandOf, isLabelId, plaidLabel, type LabelId } from "./labels"
+import { BAND_DEFAULT_LABEL, BILL_LABELS, bandOf, isLabelId, plaidLabel, type LabelId } from "./labels"
 
 /** A bank transaction synced by the plaid Edge Function. Positive amount = money out. */
 export interface Txn {
@@ -34,6 +34,10 @@ export function peerApp(t: Pick<Txn, "name" | "merchant_name">): string | null {
   return PEER_APPS.find((app) => hay.includes(app)) ?? null
 }
 
+/** A transfer to or from a person through a peer app, not a shop paid with PayPal. */
+export const isPeerPayment = (t: Pick<Txn, "name" | "merchant_name" | "pfc_primary">) =>
+  peerApp(t) !== null && (t.pfc_primary === "TRANSFER_OUT" || t.pfc_primary === "TRANSFER_IN")
+
 /** Per-transaction answer the user picked by hand (a label, or a legacy band id), overriding the automatic guess.
  * Merchant rules are merged in at load time (see lib/rules.ts), so everything downstream sees one map. */
 export type CategoryOverrides = Record<string, CategoryId | LabelId>
@@ -50,6 +54,16 @@ export function labelOf(t: Pick<Txn, "transaction_id" | "pfc_primary" | "pfc_det
   return base && bandOf(base) === o ? base : BAND_DEFAULT_LABEL[o]
 }
 
+const NEVER_REFUNDED: ReadonlySet<LabelId> = new Set<LabelId>([...BILL_LABELS, "sent_to_people", "unsorted"])
+
+/** What this adds to spending: the price of a purchase, a minus for a shop's refund, 0 for anything else. */
+export function spendAmount(t: Pick<Txn, "transaction_id" | "amount" | "pfc_primary" | "pfc_detailed" | "name" | "merchant_name">, overrides?: CategoryOverrides): number {
+  const amount = Number(t.amount)
+  const label = labelOf(t, overrides)
+  if (!label || (amount < 0 && NEVER_REFUNDED.has(label))) return 0
+  return amount
+}
+
 /** The Monopoly band this purchase rolls up into, or null when it is not spending. */
 export function categoryOf(t: Pick<Txn, "transaction_id" | "pfc_primary" | "pfc_detailed" | "name" | "merchant_name">, overrides?: CategoryOverrides): CategoryId | null {
   const label = labelOf(t, overrides)
@@ -60,7 +74,7 @@ export function categoryOf(t: Pick<Txn, "transaction_id" | "pfc_primary" | "pfc_
 export async function readCategoryOverrides(): Promise<CategoryOverrides> {
   if (!supabase) return {}
   const { data, error } = await supabase.from("transaction_categories").select("transaction_id, category")
-  if (error) return {}
+  if (error) throw error
   return Object.fromEntries((data ?? []).map((r) => [r.transaction_id, r.category as CategoryId | LabelId]))
 }
 
@@ -91,7 +105,10 @@ export interface IncomeEntry {
 export function isIncome(t: Pick<Txn, "amount" | "pfc_primary" | "name" | "merchant_name">): boolean {
   if (!(Number(t.amount) < 0)) return false
   if (t.pfc_primary === "INCOME") return true
-  return Boolean(peerApp(t))
+  if (!isPeerPayment(t)) return false
+  // Moving your own balance from the app to your bank is not being paid.
+  const hay = `${t.merchant_name ?? ""} ${t.name ?? ""}`
+  return !/cash ?out/i.test(hay) && !/paypal.*\btransfer\b/i.test(hay)
 }
 
 const titleCase = (s: string) => s.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())
@@ -118,10 +135,9 @@ export const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() +
 export function actualByCategory(txs: Txn[], month: string, overrides?: CategoryOverrides): Record<CategoryId, number> {
   const out = emptyCuts()
   for (const t of txs) {
-    const amt = Number(t.amount)
-    if (!(amt > 0) || purchaseDate(t).slice(0, 7) !== month) continue
+    if (purchaseDate(t).slice(0, 7) !== month) continue
     const cat = categoryOf(t, overrides)
-    if (cat) out[cat] += amt
+    if (cat) out[cat] += spendAmount(t, overrides)
   }
   return out
 }
@@ -130,14 +146,14 @@ export interface MonthPace {
   /** Real income and spend so far this month. */
   incomeSoFar: number
   spendSoFar: number
-  /** Both extrapolated to a full month at today's daily rate. */
+  /** Income at today's daily rate; spend is bills so far plus everyday spend at its daily rate. */
   projectedIncome: number
   projectedSpend: number
   projectedLeftover: number
 }
 
-/** "At this rate" — this month's real income/spend so far, extrapolated to a
- * full month at the same daily pace. Pass `now` only in tests. */
+/** "At this rate" — this month so far, extrapolated to a full month. Bills land
+ * once, so only everyday spending is scaled. Pass `now` only in tests. */
 export function monthPace(txs: Txn[], overrides?: CategoryOverrides, now = new Date()): MonthPace {
   const month = monthKey(now)
   const day = now.getDate()
@@ -146,11 +162,15 @@ export function monthPace(txs: Txn[], overrides?: CategoryOverrides, now = new D
   const spendSoFar = Object.values(actualByCategory(txs, month, overrides)).reduce((a, b) => a + b, 0)
   const scale = daysInMonth / day
   const projectedIncome = incomeSoFar * scale
-  const projectedSpend = spendSoFar * scale
+  const bills = txs.reduce((s, t) => {
+    const label = purchaseDate(t).slice(0, 7) === month ? labelOf(t, overrides) : null
+    return label && BILL_LABELS.has(label) ? s + spendAmount(t, overrides) : s
+  }, 0)
+  const projectedSpend = bills + Math.max(0, spendSoFar - bills) * scale
   return { incomeSoFar, spendSoFar, projectedIncome, projectedSpend, projectedLeftover: projectedIncome - projectedSpend }
 }
 
-/** Transactions on or after `since` (YYYY-MM-DD). Empty when signed out or not synced yet. */
+/** Transactions on or after `since` (YYYY-MM-DD). Empty when signed out or not synced yet; throws when the read fails. */
 export async function readTransactions(since: string): Promise<Txn[]> {
   if (!supabase) return []
   const { data, error } = await supabase
@@ -159,49 +179,9 @@ export async function readTransactions(since: string): Promise<Txn[]> {
     .gte("date", since)
     .order("date", { ascending: false })
     .limit(5000)
-  if (error) return []
+  if (error) throw error
   return (data ?? []) as Txn[]
 }
 
 /** Fired after bank data changes so Overview widgets reload. */
 export const BANK_UPDATED_EVENT = "budget:bank-updated"
-
-/* ------------------------------------------------------------------ */
-/* Matching bank payments to bills                                     */
-/* ------------------------------------------------------------------ */
-
-const STOP_WORDS = new Set(["the", "and", "for", "bill", "bills", "payment", "monthly", "yearly", "weekly", "my", "inc", "llc", "com"])
-const words = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
-
-const LOOKBACK_DAYS: Record<string, number> = { weekly: 3, fortnightly: 6 }
-
-/**
- * The bank payment that covers this bill's `due` date, if any.
- * Matches when the merchant/description shares a word with the bill name
- * and the amount is within 25% (or $2), dated from a few days before the due date up to today.
- * Tip: name bills after the company you pay (e.g. "Geico", "Comcast") for the best matches.
- */
-export function findPayment(item: { name: string; amount: number; frequency: string }, due: Date, txs: Txn[]): Txn | null {
-  const keys = words(item.name)
-  if (!keys.length || !(item.amount > 0)) return null
-  const day = 86400000
-  const from = due.getTime() - (LOOKBACK_DAYS[item.frequency] ?? 10) * day
-  const to = Math.min(due.getTime() + 5 * day, Date.now())
-  const tolerance = Math.max(2, item.amount * 0.25)
-  let best: Txn | null = null
-  for (const t of txs) {
-    const amt = Number(t.amount)
-    if (!(amt > 0) || Math.abs(amt - item.amount) > tolerance) continue
-    const when = new Date(`${t.date}T12:00:00`).getTime()
-    if (when < from || when > to) continue
-    const hay = words(`${t.merchant_name ?? ""} ${t.name ?? ""}`)
-    if (!hay.some((w) => keys.some((k) => w.startsWith(k) || k.startsWith(w)))) continue
-    if (!best || Math.abs(amt - item.amount) < Math.abs(Number(best.amount) - item.amount)) best = t
-  }
-  return best
-}

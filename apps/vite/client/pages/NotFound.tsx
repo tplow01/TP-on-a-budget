@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 export default function NotFound() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-ds-md pb-[34px] pt-[calc(env(safe-area-inset-top)+56px)] text-foreground" data-oid="36ecb0f418" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
-      <div className="w-full max-w-[400px] rounded-lg border border-line bg-card text-center" data-oid="878232183b">
+      <div className="w-full max-w-[400px] border border-line bg-card text-center" data-oid="878232183b">
         <div aria-hidden="true" className="deed-band bg-primary" />
         <div className="px-5 pt-5" data-oid="35cd6a37b2">
           <h1 className="font-heading text-heading font-extrabold uppercase" data-oid="022276ba3d">Page not found</h1>

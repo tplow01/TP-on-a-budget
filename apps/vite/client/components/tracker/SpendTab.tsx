@@ -5,8 +5,9 @@ import { fmt, fmt2, type BudgetState } from "../../lib/budget"
 import { sameDaysCompare } from "../../lib/insights"
 import { type LabelId } from "../../lib/labels"
 import { detectRecurring } from "../../lib/recurring"
+import { signed } from "../../lib/spendGroups"
 import { cumulativeSpend, usualPace } from "../../lib/spendPace"
-import { categoryOf, monthKey, monthPace, purchaseDate } from "../../lib/transactions"
+import { monthKey, monthPace, purchaseDate, spendAmount } from "../../lib/transactions"
 import { DailySpend } from "../budget/DailySpend"
 import { LineChart } from "./LineChart"
 import { NeedsALook } from "./NeedsALook"
@@ -45,36 +46,36 @@ export function SpendTab({ data, initialMonth }: Props) {
   const month = monthKey(now)
   const monthName = now.toLocaleDateString(undefined, { month: "long" })
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate()
-  const compare = sameDaysCompare(txs, now, (t) => (categoryOf(t, overrides) && Number(t.amount) > 0 ? Number(t.amount) : 0))
+  const compare = sameDaysCompare(txs, now, (t) => spendAmount(t, overrides))
   const projected = monthPace(txs, overrides).projectedSpend
   const idx = scrub ?? (pace ? pace.points.length - 1 : 0)
   const scrubbed = pace && pace.points.length > 0 ? pace.points[idx].total : compare.thisMonth
   const gap = pace?.usual && pace.points.length > 0 ? pace.points[idx].total - pace.usual[idx] : null
-  const biggest = txs.reduce((m, t) => (purchaseDate(t).slice(0, 7) === month && Number(t.amount) > m && categoryOf(t, overrides) ? Number(t.amount) : m), 0)
+  const biggest = txs.reduce((m, t) => (purchaseDate(t).slice(0, 7) === month ? Math.max(m, spendAmount(t, overrides)) : m), 0)
   const { recurring } = detectRecurring(txs, overrides)
 
   const relabel = (id: string, label: LabelId, applyToMerchant: boolean) => data.relabel({ id, label, applyToMerchant })
   return (
     <div className="space-y-ds-md">
-      <section className="rounded-lg border border-line bg-card">
+      <section className=" border border-line bg-card">
         <div aria-hidden="true" className="deed-band bg-secondary" />
         <div className="flex items-baseline justify-between gap-ds-sm px-5 pt-5">
-          <h2 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Spent · {monthName}</h2>
+          <h2 className="card-title">Spent · {monthName}</h2>
           <span className="font-body text-caption text-muted-foreground">{daysLeft} {daysLeft === 1 ? "day" : "days"} left</span>
         </div>
         <div className="space-y-ds-md px-5 pb-5 pt-ds-md">
-          <p className="font-display text-[44px] font-black leading-none tabular-nums">{fmt(scrubbed)}</p>
+          <p className="font-display text-figure font-black leading-none tabular-nums">{signed(scrubbed, fmt)}</p>
           {gap === null ? (
             Math.abs(compare.delta) < 1 ? (
               <p className="font-body text-caption font-bold">Same as last month</p>
             ) : compare.delta > 0 ? (
-              <p className="font-body text-caption font-bold text-primary"><span className="font-caption">{fmt(Math.abs(compare.delta))}</span> more than this time last month</p>
+              <p className="font-body text-caption font-bold text-primary">{fmt(Math.abs(compare.delta))} more than this time last month</p>
             ) : (
-              <p className="font-body text-caption font-bold text-success"><span className="font-caption">{fmt(Math.abs(compare.delta))}</span> less than this time last month</p>
+              <p className="font-body text-caption font-bold text-success">{fmt(Math.abs(compare.delta))} less than this time last month</p>
             )
           ) : (
             <p className="flex flex-wrap items-center gap-ds-xs font-body text-caption">
-              <span className={`font-bold ${gap <= 0 ? "text-success" : "text-primary"}`}><span className="font-caption">{fmt(Math.abs(gap))}</span> {gap <= 0 ? "under" : "over"}</span>
+              <span className={`font-bold ${gap <= 0 ? "text-success" : "text-primary"}`}>{fmt(Math.abs(gap))} {gap <= 0 ? "under" : "over"}</span>
               your usual pace{scrub !== null ? ` on ${shortDate(pace!.points[scrub].day)}` : ""}
             </p>
           )}
@@ -82,47 +83,47 @@ export function SpendTab({ data, initialMonth }: Props) {
             <LineChart points={pace.points} reference={pace.usual} height={130} onScrub={setScrub} ariaLabel="Spending this month against your usual pace" />
           ) : null}
           {pace?.usual ? (
-            <p className="flex items-center gap-ds-xs font-body text-[11px] text-muted-foreground">
+            <p className="flex items-center gap-ds-xs font-body text-fine text-muted-foreground">
               <span aria-hidden="true" className="inline-block w-6 border-t-[3px] border-dashed border-line" />
               usual pace = your average of the last few full months
             </p>
           ) : (
-            <p className="font-body text-[11px] text-muted-foreground">Usual pace appears once a full month of history has synced.</p>
+            <p className="font-body text-fine text-muted-foreground">Usual pace appears once a full month of history has synced.</p>
           )}
-          <p className="font-body text-caption text-muted-foreground">On pace for <span className="font-caption">{fmt(projected)}</span> this month</p>
+          <p className="font-body text-caption text-muted-foreground">On pace for {fmt(projected)} this month</p>
         </div>
         <dl className="mx-5 grid grid-cols-3 gap-ds-sm border-t border-line-soft py-ds-md">
           {[
             ["Usual by now", pace?.usual ? fmt(pace.usual[pace.usual.length - 1]) : "–"],
-            ["Per day", fmt(compare.thisMonth / Math.max(1, now.getDate()))],
+            ["Per day", signed(compare.thisMonth / Math.max(1, now.getDate()), fmt)],
             ["Biggest", fmt(biggest)],
           ].map(([k, v]) => (
             <div key={k}>
               <dt className="font-body text-caption text-muted-foreground">{k}</dt>
-              <dd className="font-caption text-[15px] tabular-nums">{v}</dd>
+              <dd className="font-caption text-row tabular-nums">{v}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <SpendDeeds initialMonth={initialMonth} txs={txs} overrides={overrides} accounts={accounts} onRelabel={relabel} />
-
       <NeedsALook txs={txs} overrides={overrides} onRelabel={relabel} />
+
+      <SpendDeeds initialMonth={initialMonth} txs={txs} overrides={overrides} accounts={accounts} onRelabel={relabel} />
 
       <DailySpend txs={txs} overrides={overrides} />
 
       {recurring.length > 0 ? (
-        <section className="rounded-lg border border-line bg-card">
-          <div aria-hidden="true" className="deed-band bg-[hsl(325.9_63.3%_52%)]" />
-          <h2 className="px-5 pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Repeats</h2>
+        <section className=" border border-line bg-card">
+          <div aria-hidden="true" className="deed-band bg-pink" />
+          <h2 className="px-5 pt-5 card-title">Repeats</h2>
           <ul className="divide-y divide-line-soft px-5 pb-ds-sm">
             {recurring.map((g) => (
               <li key={g.key} className="flex items-center justify-between gap-ds-sm py-ds-sm">
                 <div className="min-w-0">
-                  <p className="truncate font-label text-[14px]">{g.key}</p>
+                  <p className="truncate font-label text-row">{g.key}</p>
                   <p className="font-body text-caption text-muted-foreground"><span className="capitalize">{g.cadence}</span> · next {shortDate(g.nextExpected)}</p>
                 </div>
-                <span className="shrink-0 font-caption text-[15px] font-bold">{fmt2(g.avgAmount)}</span>
+                <span className="shrink-0 font-caption text-row font-bold tabular-nums">{fmt2(g.avgAmount)}</span>
               </li>
             ))}
           </ul>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { ArrowRight, Copy, Eye, EyeOff, KeyRound, Mail } from "lucide-react"
+import { ArrowRight, Eye, EyeOff, KeyRound, Mail } from "lucide-react"
 import { supabase } from "../../lib/supabase"
 import { success } from "../../lib/haptics"
 
@@ -21,14 +21,14 @@ const write = (k: string, v: string) => {
 function explain(message: string): string {
   const m = message.toLowerCase()
   if (m.includes("invalid login credentials")) return "Email or password doesn't match. Try the email link instead."
-  if (m.includes("email not confirmed")) return "Email not confirmed yet. Use the email link, or turn off “Confirm email” in Supabase → Authentication → Sign In / Providers → Email."
+  if (m.includes("email not confirmed")) return "Email not confirmed yet. Use the email link instead."
   if (m.includes("rate limit") || m.includes("security purposes")) return "Too many emails just now. Wait a minute and try again."
   if (m.includes("expired") || (m.includes("invalid") && m.includes("token"))) return "That code expired or was already used. Send a new link."
   if (m.includes("user not found") || m.includes("signups not allowed")) return "No account exists for that email."
   return message
 }
 
-const fieldClass = "ds-input min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-md font-body text-[17px]"
+const fieldClass = "ds-input min-h-[56px] w-full border border-line bg-card px-ds-md font-body text-body"
 const primaryBtn = "ds-button ds-button-primary min-h-[60px] w-full border border-line"
 
 export function AuthScreen() {
@@ -103,7 +103,7 @@ export function AuthScreen() {
   return (
     <main className="relative min-h-screen bg-background text-foreground">
       <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center px-ds-md pb-[56px] pt-[calc(env(safe-area-inset-top)+48px)]">
-        <section className="rounded-lg border border-line bg-card">
+        <section className=" border border-line bg-card">
           <div aria-hidden="true" className="deed-band bg-primary" />
           <div className="px-5 pt-5 text-center">
             <h1 className="font-heading text-heading font-extrabold uppercase">Sign in</h1>
@@ -153,7 +153,7 @@ export function AuthScreen() {
               <>
                 <div className="space-y-ds-xs">
                   <p className="font-label text-label">Check your email</p>
-                  <p className="font-body text-[14px] leading-snug">Tap the link sent to {sentTo}, or type the 6-digit code. It signs in on the last digit.</p>
+                  <p className="font-body text-row leading-snug">Tap the link sent to {sentTo}, or type the 6-digit code. It signs in on the last digit.</p>
                 </div>
                 <label className="ds-field">
                   <span className="ds-field-label">Code from email</span>
@@ -166,7 +166,7 @@ export function AuthScreen() {
                     value={code}
                     onChange={(e) => onCode(e.target.value)}
                     placeholder="123456"
-                    className="ds-input min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-md font-body text-[22px] tracking-[0.3em]"
+                    className="ds-input min-h-[56px] w-full border border-line bg-card px-ds-md font-body text-title tracking-[0.3em]"
                   />
                 </label>
                 <button type="submit" disabled={busy || code.length < 6} className={primaryBtn}>
@@ -185,24 +185,21 @@ export function AuthScreen() {
               </button>
             )}
 
-            {error ? <p role="alert" className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground">{error}</p> : null}
+            {error ? <p role="alert" className=" bg-primary px-ds-sm py-ds-xs font-body text-row text-primary-foreground">{error}</p> : null}
 
-            <button type="button" onClick={() => { setSentTo(null); pick(mode === "password" ? "link" : "password") }} className="min-h-[44px] w-full font-label text-[12px] underline underline-offset-4">
+            <button type="button" onClick={() => { setSentTo(null); pick(mode === "password" ? "link" : "password") }} className="min-h-[44px] w-full font-label text-caption underline underline-offset-4">
               {mode === "password" ? "Use an email link instead" : "Use my password instead"}
             </button>
           </form>
 
           <details className="mx-5 mb-ds-sm border-t border-line-soft pt-ds-sm">
-            <summary className="min-h-[44px] cursor-pointer content-center font-label text-[12px]">Link not arriving?</summary>
-            <div className="space-y-ds-xs pt-ds-xs">
-              <p className="font-body text-[14px] leading-snug">
-                In Supabase, add <code className="font-body font-bold">{"{{ .Token }}"}</code> to Authentication → Email Templates → Magic Link, and add this address under Authentication → URL Configuration:
-              </p>
-              <button type="button" onClick={() => void navigator.clipboard?.writeText(redirectUrl())} className="flex min-h-[44px] w-full items-center gap-ds-xs rounded-lg border border-line px-ds-sm text-left">
-                <code className="min-w-0 flex-1 break-all font-body text-caption">{redirectUrl()}</code>
-                <Copy className="size-4 shrink-0" strokeWidth={2.5} />
-              </button>
-            </div>
+            <summary className="min-h-[44px] cursor-pointer content-center font-label text-caption">Link not arriving?</summary>
+            <ul className="list-disc space-y-ds-xs pl-ds-lg pt-ds-xs font-body text-row leading-snug">
+              <li>Check your spam or junk folder.</li>
+              <li>Wait a minute, then send it again.</li>
+              <li>Make sure it's the email you signed up with.</li>
+              <li>Or sign in with your password instead.</li>
+            </ul>
           </details>
         </section>
       </div>

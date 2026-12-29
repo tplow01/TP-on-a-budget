@@ -18,7 +18,10 @@ export function ManualAccountsSection() {
     let live = true
     const load = () => {
       if (timers.current.size > 0 || inflight.current > 0) return
-      void readManualAccounts().then((a) => live && timers.current.size === 0 && inflight.current === 0 && setAccounts(a))
+      readManualAccounts().then(
+        (a) => live && timers.current.size === 0 && inflight.current === 0 && setAccounts(a),
+        () => live && setError("Couldn't load your manual accounts."),
+      )
     }
     load()
     window.addEventListener(BANK_UPDATED_EVENT, load)
@@ -88,10 +91,10 @@ export function ManualAccountsSection() {
   }
 
   return (
-    <section className="rounded-lg border border-line bg-card">
+    <section className=" border border-line bg-card">
       <div aria-hidden="true" className="deed-band bg-warning" />
       <div className="space-y-ds-xs px-5 pt-5">
-        <h3 className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Manual accounts</h3>
+        <h3 className="card-title">Manual accounts</h3>
         <p className="font-body text-caption text-muted-foreground">For balances your bank can't share. Linked accounts stay the main source.</p>
       </div>
       <div className="space-y-ds-md p-5">
@@ -106,9 +109,9 @@ export function ManualAccountsSection() {
                   const v = e.target.value.trim()
                   if (v && v !== a.name) save(a, { name: v })
                 }}
-                className="min-h-[48px] min-w-0 flex-1 rounded-lg border border-line bg-card px-ds-sm font-body text-[16px]"
+                className="min-h-[48px] min-w-0 flex-1 border border-line bg-card px-ds-sm font-body text-body"
               />
-              <button type="button" onClick={() => void remove(a.id)} aria-label={`Delete ${a.name}`} className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-line bg-card">
+              <button type="button" onClick={() => void remove(a.id)} aria-label={`Delete ${a.name}`} className="flex size-12 shrink-0 items-center justify-center border border-line bg-card">
                 <Trash2 className="size-5" strokeWidth={2.5} />
               </button>
             </div>
@@ -117,7 +120,7 @@ export function ManualAccountsSection() {
                 aria-label="Account type"
                 value={a.type}
                 onChange={(e) => save(a, { type: e.target.value as ManualType })}
-                className="min-h-[56px] w-full rounded-lg border border-line bg-card px-ds-sm font-body text-[16px]"
+                className="min-h-[56px] w-full border border-line bg-card px-ds-sm font-body text-body"
               >
                 <option value="cash">Cash</option>
                 <option value="investment">Investment</option>
@@ -132,7 +135,7 @@ export function ManualAccountsSection() {
           <Plus className="size-5" strokeWidth={2.5} />
           Add manual account
         </button>
-        {error ? <p className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground">{error}</p> : null}
+        {error ? <p className=" bg-primary px-ds-sm py-ds-xs font-body text-row text-primary-foreground">{error}</p> : null}
       </div>
     </section>
   )
