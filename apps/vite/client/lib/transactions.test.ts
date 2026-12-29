@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { actualByCategory, categoryOf, incomeTxns, labelOf, purchaseDate, type Txn } from "./transactions"
+import { actualByCategory, categoryOf, incomeTxns, isIncome, labelOf, monthPace, purchaseDate, type Txn } from "./transactions"
 import { sameDaysCompare } from "./insights"
 import { detectRecurring } from "./recurring"
 
@@ -96,5 +96,32 @@ describe("label resolution", () => {
   it("keeps the same bands as before for rent and utilities", () => {
     expect(categoryOf(tx({ pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_RENT" }))).toBe("fixed")
     expect(categoryOf(tx({ pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_WATER" }))).toBe("variable")
+  })
+})
+
+describe("refunds and pace", () => {
+  it("a shop refund reduces its category", () => {
+    expect(actualByCategory([tx({ amount: 40 }), tx({ amount: -15 })], "2026-11").food).toBe(25)
+  })
+  it("projects rent once and everyday spend at its daily rate", () => {
+    const rent = tx({ date: "2026-12-01", amount: 1850, pfc_primary: "RENT_AND_UTILITIES", pfc_detailed: "RENT_AND_UTILITIES_RENT" })
+    for (const day of [1, 2, 10]) {
+      const daily = Array.from({ length: day }, (_, i) => tx({ date: `2026-12-${String(i + 1).padStart(2, "0")}`, amount: 25 }))
+      expect(monthPace([rent, ...daily], {}, new Date(2026, 11, day)).projectedSpend).toBeCloseTo(2625, 6)
+    }
+  })
+})
+
+describe("isIncome", () => {
+  const inflow = (name: string, pfc_primary = "TRANSFER_IN") => tx({ name, amount: -20, pfc_primary })
+  it("counts money from a person", () => {
+    expect(isIncome(inflow("Zelle from Bob"))).toBe(true)
+    expect(isIncome(inflow("CASH APP*SAM"))).toBe(true)
+  })
+  it("does not count cash-outs to your own bank or PayPal shop refunds", () => {
+    expect(isIncome(inflow("VENMO CASHOUT"))).toBe(false)
+    expect(isIncome(inflow("Cash App Cash Out"))).toBe(false)
+    expect(isIncome(inflow("PAYPAL INST TRANSFER"))).toBe(false)
+    expect(isIncome(inflow("PAYPAL *STEAM GAMES", "ENTERTAINMENT"))).toBe(false)
   })
 })

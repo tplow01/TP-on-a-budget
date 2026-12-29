@@ -1,8 +1,7 @@
 import { useState } from "react"
 import { Landmark } from "lucide-react"
-import { fmt2 } from "../../lib/budget"
 import { labelById, type LabelId } from "../../lib/labels"
-import { SPEND_GROUPS } from "../../lib/spendGroups"
+import { signed, SPEND_GROUPS } from "../../lib/spendGroups"
 import { merchantKey } from "../../lib/merchant"
 import type { BankAccount } from "../../lib/plaid"
 import { canRuleTxn } from "../../lib/relabel"
@@ -35,14 +34,15 @@ export function TxnRow({ t, account, label, onRelabel }: Props) {
       >
         {label ? <LabelIcon label={label} className="size-6 shrink-0 text-muted-foreground" /> : <span aria-hidden="true" className="size-6 shrink-0" />}
         <span className="block min-w-0 flex-1">
-          <span className="block truncate font-body text-[14px]">{t.merchant_name || t.name || "Unknown merchant"}</span>
+          <span className="block truncate font-body text-row">{t.merchant_name || t.name || "Unknown merchant"}</span>
           <span className="block font-body text-caption text-muted-foreground">
             {shortDate(bought)}
             {label ? ` · ${labelById(label).name}` : ""}
+            {label && Number(t.amount) < 0 ? " · Refund" : ""}
             {t.pending ? " · Pending" : ""}
           </span>
         </span>
-        <span className="block shrink-0 font-caption text-[14px] font-bold">{fmt2(Number(t.amount))}</span>
+        <span className="block shrink-0 font-caption text-row font-bold tabular-nums">{signed(Number(t.amount))}</span>
       </button>
       {open ? (
         <div className="space-y-ds-xs border-t border-line-soft px-ds-xs py-ds-sm">
@@ -63,7 +63,7 @@ export function TxnRow({ t, account, label, onRelabel }: Props) {
             <select
               value={label ?? ""}
               onChange={(e) => onRelabel(t.transaction_id, e.target.value as LabelId, canRule && applyAll)}
-              className="min-h-[48px] w-full rounded-md border border-line bg-card px-ds-sm font-body text-[15px]"
+              className="min-h-[48px] w-full border border-line bg-card px-ds-sm font-body text-row"
             >
               {label === null ? <option value="" disabled>Not spending</option> : null}
               {SPEND_GROUPS.map((g) => (
@@ -78,7 +78,7 @@ export function TxnRow({ t, account, label, onRelabel }: Props) {
             </select>
           </label>
           {canRule ? (
-            <label className="flex min-h-[44px] items-center gap-ds-xs font-body text-[14px]">
+            <label className="flex min-h-[44px] items-center gap-ds-xs font-body text-row">
               <input type="checkbox" checked={applyAll} onChange={(e) => setApplyAll(e.target.checked)} className="size-5 border border-line" />
               Apply to all {merchant}
             </label>

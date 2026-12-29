@@ -59,6 +59,9 @@ export const LABELS: LabelMeta[] = [
   { id: "unsorted", name: "Unsorted", band: "buffer" },
 ]
 
+/** Bills: committed money, not everyday spending. */
+export const BILL_LABELS: ReadonlySet<LabelId> = new Set<LabelId>(["rent", "utilities", "phone_internet", "insurance", "loans", "fees", "government"])
+
 const BY_ID = new Map(LABELS.map((l) => [l.id, l]))
 export const labelById = (id: LabelId): LabelMeta => BY_ID.get(id)!
 export const bandOf = (id: LabelId): CategoryId => labelById(id).band

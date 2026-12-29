@@ -53,8 +53,22 @@ export const deleteAccount = () => call<{ ok: true }>("delete_account")
 export async function readSavedAccounts(): Promise<BankAccount[]> {
   if (!supabase) return []
   const { data, error } = await supabase.from("bank_accounts").select("*").order("institution")
-  if (error) return []
+  if (error) throw error
   return (data ?? []) as BankAccount[]
+}
+
+export interface SyncError {
+  item_id: string
+  created_at: string
+}
+
+/** Banks whose sync failed in the last 90 days, newest first. */
+export async function readSyncErrors(): Promise<SyncError[]> {
+  if (!supabase) return []
+  const since = new Date(Date.now() - 90 * 86400000).toISOString()
+  const { data, error } = await supabase.from("sync_errors").select("item_id, created_at").gte("created_at", since).order("created_at", { ascending: false })
+  if (error) throw error
+  return (data ?? []).filter((r) => r.item_id) as SyncError[]
 }
 
 /* OAuth banks (Chase, Wells Fargo, BofA…) send the user away to their own site
@@ -94,7 +108,7 @@ export function clearOAuthParams() {
   window.history.replaceState(null, "", window.location.pathname + window.location.hash)
 }
 
-/** Cash across checking + savings — what "My money" is set to. Uses the available
+/** Cash across checking + savings. Uses the available
  * balance (excludes pending holds) so it matches what the bank's own app shows;
  * falls back to current when a bank doesn't report available. */
 export const cashTotal = (accounts: BankAccount[]) =>

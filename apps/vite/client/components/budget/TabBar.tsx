@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, type ComponentType } from "react"
 import { CarToken } from "./CarToken"
-import { IncomeIcon, SpendIcon, TotalIcon } from "./icons"
+import { BudgetIcon, IncomeIcon, SpendIcon, TotalIcon } from "./icons"
 
-export type TabId = "total" | "spend" | "income"
+export type TabId = "total" | "spend" | "income" | "budget"
 
 const TABS: Array<{ id: TabId; label: string; band: string; Icon: ComponentType<{ className?: string; strokeWidth?: number }> }> = [
   { id: "total", label: "Total", band: "bg-primary", Icon: TotalIcon },
   { id: "spend", label: "Spend", band: "bg-accent", Icon: SpendIcon },
   { id: "income", label: "Income", band: "bg-success", Icon: IncomeIcon },
+  { id: "budget", label: "Budget", band: "bg-pink", Icon: BudgetIcon },
 ]
 
 export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => void }) {
@@ -36,35 +37,33 @@ export function TabBar({ tab, onChange }: { tab: TabId; onChange: (t: TabId) => 
   }, [index])
 
   return (
-    // Three spaces off the board: a colour band, a name and a picture. Your token lands on the one you pick.
+    // Four spaces off the board: a colour band, a name and a picture. Your token lands on the one you pick.
     <nav
-      role="tablist"
       aria-label="Budget sections"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-[480px] grid-cols-3 divide-x overflow-hidden divide-line border-t border-line bg-card sm:border-x"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-[480px] grid-cols-4 divide-x overflow-hidden divide-line border-t border-line bg-card sm:border-x"
     >
       {TABS.map(({ id, label, band, Icon }) => (
         <button
           key={id}
           type="button"
-          role="tab"
-          aria-selected={tab === id}
+          aria-current={tab === id ? "page" : undefined}
           onClick={() => onChange(id)}
-          className="relative flex min-w-[44px] flex-col items-center pb-[calc(env(safe-area-inset-bottom)+8px)] text-muted-foreground aria-selected:bg-popover aria-selected:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-foreground"
+          className="relative flex min-w-[44px] flex-col items-center pb-[calc(env(safe-area-inset-bottom)+8px)] [@media(max-height:700px)]:pb-[calc(env(safe-area-inset-bottom)+6px)] text-muted-foreground aria-[current=page]:bg-popover aria-[current=page]:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-foreground"
         >
-          <span aria-hidden="true" className={`deed-band w-full ${band}`} />
+          <span aria-hidden="true" className={`deed-band w-full [@media(max-height:700px)]:h-3 ${band}`} />
           {/* landing spot for the token */}
-          <span aria-hidden="true" className="h-10" />
-          <Icon className="size-7" strokeWidth={1.2} />
-          <span className="mt-1 font-label text-[11px] font-extrabold uppercase leading-none tracking-[0.08em]">{label}</span>
+          <span aria-hidden="true" className="h-10 [@media(max-height:700px)]:h-8" />
+          <Icon className="size-7 [@media(max-height:700px)]:size-6" strokeWidth={1.2} />
+          <span className="mt-1 font-label text-fine font-extrabold uppercase leading-none tracking-[0.08em]">{label}</span>
         </button>
       ))}
       <span
         ref={car}
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-[20px] flex w-1/3 justify-center"
+        className="pointer-events-none absolute left-0 top-[20px] [@media(max-height:700px)]:top-[13px] flex w-1/4 justify-center"
         style={{ transform: `translateX(${index * 100}%)` }}
       >
-        <CarToken className="h-[37px] w-20" />
+        <CarToken className="h-[37px] w-20 [@media(max-height:700px)]:h-[29px] [@media(max-height:700px)]:w-16" />
       </span>
     </nav>
   )

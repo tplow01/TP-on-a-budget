@@ -24,7 +24,7 @@ describe("planRelabel", () => {
     expect(planRelabel(tx(), all).map((c) => c.kind)).toEqual(["rule", "txn"])
   })
   it("never rules a peer payment, which withRules would ignore", () => {
-    const peer = tx({ merchant_name: "Sam", name: "Zelle payment to Sam" })
+    const peer = tx({ merchant_name: "Sam", name: "Zelle payment to Sam", pfc_primary: "TRANSFER_OUT", pfc_detailed: null })
     expect(planRelabel(peer, all)).toEqual([{ kind: "txn", id: "t1", label: "coffee" }])
   })
 })

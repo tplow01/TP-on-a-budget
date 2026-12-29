@@ -4,7 +4,7 @@ import { BANK_UPDATED_EVENT, readCategoryOverrides, setCategoryOverride } from "
 import { readMerchantRules, setMerchantRule, withRules } from "../lib/rules"
 import { merchantKey } from "../lib/merchant"
 import { changeSaved, dismissFailure, emptyRelabelState, planRelabel, relabelFailed, startRelabel, visibleLabels, type Change, type RelabelRequest, type RelabelState } from "../lib/relabel"
-import { readSavedAccounts, type BankAccount } from "../lib/plaid"
+import { readSavedAccounts, readSyncErrors, type BankAccount, type SyncError } from "../lib/plaid"
 import { readManualAccounts, readSnapshots, type ManualAccount, type Snapshot } from "../lib/networth"
 
 const SNAPSHOT_DAYS = 90
@@ -14,9 +14,12 @@ interface Bag extends RelabelState {
   accounts: BankAccount[]
   manual: ManualAccount[]
   snapshots: Snapshot[]
+  /** Null when the log couldn't be read. */
+  syncErrors: SyncError[] | null
   loaded: boolean
+  readFailed: boolean
 }
-const EMPTY_BAG = { ...emptyRelabelState(), accounts: [] as BankAccount[], manual: [] as ManualAccount[], snapshots: [] as Snapshot[], loaded: false }
+const EMPTY_BAG = { ...emptyRelabelState(), accounts: [] as BankAccount[], manual: [] as ManualAccount[], snapshots: [] as Snapshot[], syncErrors: null as SyncError[] | null, loaded: false, readFailed: false }
 
 const persist = (c: Change) => (c.kind === "rule" ? setMerchantRule(c.key, c.label) : setCategoryOverride(c.id, c.label))
 
@@ -27,11 +30,11 @@ function isoDaysAgo(days: number) {
 
 /** One shared read of everything the three tabs need; re-reads whenever bank data changes. */
 export function useTrackerData(userId: string | null) {
-  const txs = useTransactions(180, userId)
+  const { txs, failed: txsFailed } = useTransactions(180, userId)
   // Owner-tagged so a previous user's lists are never shown under a new user.
   const [bag, setBag] = useState<Bag>({ uid: userId, ...EMPTY_BAG })
   const mine = bag.uid === userId ? bag : { uid: userId, ...EMPTY_BAG }
-  const { accounts, manual, snapshots, pending, failed } = mine
+  const { accounts, manual, snapshots, syncErrors, pending, readFailed } = mine
   const { perTxn, rules } = useMemo(() => visibleLabels(mine), [mine.perTxn, mine.rules, pending])
   // Merchant rules folded into the per-transaction map, so every existing categoryOf(t, overrides) call just works.
   const overrides = useMemo(() => withRules(txs ?? [], perTxn, rules), [txs, perTxn, rules])
@@ -85,16 +88,23 @@ export function useTrackerData(userId: string | null) {
     setBag((b) => (b.uid === userId ? b : { uid: userId, ...EMPTY_BAG }))
     const load = () => {
       const mineLoad = ++latestLoad
-      void Promise.all([
+      // Ignore a read that a newer one has overtaken.
+      const update = (patch: Partial<Bag>) => {
+        if (live && mineLoad === latestLoad) setBag((b) => ({ ...b, ...patch }))
+      }
+      const main = Promise.all([
         readCategoryOverrides(),
         readMerchantRules(),
         readSavedAccounts(),
         readManualAccounts(),
         readSnapshots(isoDaysAgo(SNAPSHOT_DAYS)),
       ]).then(([perTxn, rules, accounts, manual, snapshots]) => {
-        // Keep in-flight and failed picks, and ignore a read that a newer one has overtaken.
-        if (live && mineLoad === latestLoad) setBag((b) => ({ ...b, uid: userId, perTxn, rules, accounts, manual, snapshots, loaded: true }))
+        // In-flight and failed picks live elsewhere in the bag, so they survive this.
+        update({ perTxn, rules, accounts, manual, snapshots, loaded: true })
       })
+      // Only used to decide when a week may lock, so failing to read it is not worth a notice.
+      void readSyncErrors().then((syncErrors) => update({ syncErrors }), () => update({ syncErrors: null }))
+      void main.then(() => update({ readFailed: false }), () => update({ readFailed: true }))
     }
     load()
     window.addEventListener(BANK_UPDATED_EVENT, load)
@@ -104,7 +114,9 @@ export function useTrackerData(userId: string | null) {
     }
   }, [userId])
 
-  return { txs, overrides, rules, accounts, manual, snapshots, loaded, reload, relabel, relabelFailures: failed, dismissRelabelFailure }
+  const failed = txsFailed || readFailed
+
+  return { txs, overrides, rules, accounts, manual, snapshots, syncErrors, loaded, failed, retry: reload, reload, relabel, relabelFailures: mine.failed, dismissRelabelFailure }
 }
 
 export type TrackerData = ReturnType<typeof useTrackerData>

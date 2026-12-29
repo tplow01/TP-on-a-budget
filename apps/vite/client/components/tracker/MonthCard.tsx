@@ -27,19 +27,19 @@ export function MonthCard({ txs, overrides, onShow }: Props) {
   const partly = !txs.some((t) => t.date <= `${month}-01`)
 
   return (
-    <section aria-label="Money in and out by month" className="rounded-lg border border-line bg-card">
+    <section aria-label="Money in and out by month" className=" border border-line bg-card">
       <div aria-hidden="true" className="deed-band bg-accent" />
       <div className="flex items-center justify-between border-b border-line-soft">
         <button type="button" aria-label="Previous month" disabled={i <= 0} onClick={() => setPicked(months[i - 1])} className={arrow}>
           <ChevronLeft className="size-5" strokeWidth={2.5} />
         </button>
-        <h3 aria-live="polite" className="font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">{name}</h3>
+        <h2 aria-live="polite" className="card-title">{name}</h2>
         <button type="button" aria-label="Next month" disabled={i >= months.length - 1} onClick={() => setPicked(months[i + 1])} className={arrow}>
           <ChevronRight className="size-5" strokeWidth={2.5} />
         </button>
       </div>
       <div className="py-ds-md text-center">
-        <p data-negative={net < 0} className="font-display text-[42px] font-black leading-none tabular-nums text-success data-[negative=true]:text-primary">
+        <p data-negative={net < 0} className="font-display text-figure font-black leading-none tabular-nums text-success data-[negative=true]:text-primary">
           {net < 0 ? "−" : "+"}{fmt(Math.abs(net))}
         </p>
         <p className="pt-ds-xs font-body text-caption text-muted-foreground">
@@ -50,7 +50,7 @@ export function MonthCard({ txs, overrides, onShow }: Props) {
         {([["income", "Came in", cameIn], ["spend", "Went out", wentOut]] as const).map(([tab, label, value]) => (
           <button key={tab} type="button" onClick={() => onShow(tab, month)} className="flex min-h-[72px] flex-col items-center justify-center gap-1">
             <span className="flex items-center gap-0.5 font-body text-caption text-muted-foreground">{label}<ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={3} /></span>
-            <span className="font-display text-[24px] font-black leading-none tabular-nums">{fmt(value)}</span>
+            <span className="font-display text-title font-black leading-none tabular-nums">{fmt(value)}</span>
           </button>
         ))}
       </div>

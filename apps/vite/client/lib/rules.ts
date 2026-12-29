@@ -1,7 +1,7 @@
 import { supabase } from "./supabase"
 import { isLabelId, type LabelId } from "./labels"
 import { merchantKey } from "./merchant"
-import { PEER_APPS, peerApp, type CategoryOverrides, type Txn } from "./transactions"
+import { PEER_APPS, isPeerPayment, type CategoryOverrides, type Txn } from "./transactions"
 
 /** "Always label this merchant as X", keyed by cleaned merchant name. */
 export type MerchantRules = Record<string, LabelId>
@@ -20,7 +20,7 @@ export function withRules(txs: Txn[], perTxn: CategoryOverrides, rules: Merchant
   if (Object.keys(rules).length === 0) return perTxn
   const out: CategoryOverrides = { ...perTxn }
   for (const t of txs) {
-    if (out[t.transaction_id] || peerApp(t)) continue
+    if (out[t.transaction_id] || isPeerPayment(t)) continue
     const key = merchantKey(t)
     const label = isRuleable(key) ? rules[key] : undefined
     if (label) out[t.transaction_id] = label
@@ -31,7 +31,7 @@ export function withRules(txs: Txn[], perTxn: CategoryOverrides, rules: Merchant
 export async function readMerchantRules(): Promise<MerchantRules> {
   if (!supabase) return {}
   const { data, error } = await supabase.from("merchant_rules").select("merchant_key, label")
-  if (error) return {}
+  if (error) throw error
   const out: MerchantRules = {}
   for (const r of data ?? []) if (isLabelId(r.label)) out[r.merchant_key] = r.label
   return out

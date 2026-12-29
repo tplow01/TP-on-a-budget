@@ -88,9 +88,10 @@ colors:
     success-foreground: "{color.neutral.ink.100}"
     warning: "{color.status.warning.500}"
     warning-foreground: "{color.neutral.ink.900}"
-description: "Classic property-trading board game: mint board surface, heavy
-  black rules, Go-red primary, Park-Lane blue and Chance-orange accents,
-  property-group colour bands for budget categories, bold geometric caps."
+description: "Classic property-trading board game: mint board surface, thin
+  soft green-black lines, square corners, no drop shadows, Go-red primary,
+  Park-Lane blue and Chance-orange accents, colour bands on cards, bold
+  geometric caps."
 font:
   dm-sans:
     cssFamilyName: DM Sans
@@ -110,10 +111,10 @@ font:
 id: 78ba8b82-ed4c-47ec-a1f4-324ca10598df
 radii:
   full: 9999px
-  lg: 0.375rem
-  md: 0.25rem
+  lg: 0px
+  md: 0px
   none: 0px
-  sm: 0.125rem
+  sm: 0px
   xl: 0.625rem
 spacing:
   2xl: 3rem
@@ -164,4 +165,28 @@ type:
 version: 1
 ---
 
-Classic property-trading board game: mint board surface, heavy black rules, Go-red primary, Park-Lane blue and Chance-orange accents, property-group colour bands for budget categories, bold geometric caps.
+Classic property-trading board game: a mint board, cards that read as title deeds, bold geometric caps.
+
+## Lines and corners
+
+Lines are a thin, soft green-black (`--line`, `--line-soft` in `client/board.css`), never pure black or heavy. Corners are square. No drop shadows. Round shapes are only for dots, badges and radios.
+
+## Cards
+
+A card is a bordered `bg-card` box with a colour band (`.deed-band`) across the top and a `.card-title` name, the one card heading style. A tab's cards are `h2`, sub-groups inside them `h3`.
+
+## Sheets
+
+Full-screen detail views use `components/shared/Sheet.tsx`: a colour plate holding an eyebrow and title, scrolling content, and one Close or Back button in its own bar.
+
+## Type scale
+
+The only text sizes: `text-fine` (11px), `text-caption` (12), `text-label` (13), `text-row` (15), `text-body` (16), `text-title` (20), `text-amount` (28), `text-figure` (44). Do not use `text-[Npx]`.
+
+## Colour
+
+Category colours (`SPEND_GROUPS` in `client/lib/spendGroups.ts`) mean a spending category: its deed, sheet plate and dots. Card bands are decoration from the palette (`primary`, `secondary`, `accent`, `success`, `warning`, `pink`); neighbouring cards differ. Refunds show a minus sign.
+
+## Over a limit
+
+A striped bar (`.bar-over`) means over. Red alone does not, because Shopping is red.

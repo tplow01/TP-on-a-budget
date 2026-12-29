@@ -13,8 +13,8 @@ describe("spendPace", () => {
     const txs = [tx("2026-12-02", 10), tx("2026-12-02", 5), tx("2026-12-04", 20), tx("2026-12-09", 99), tx("2026-11-30", 7)]
     expect(cumulativeSpend(txs, {}, 2026, 11, 5)).toEqual([0, 15, 15, 35, 35])
   })
-  it("ignores refunds", () => {
-    expect(cumulativeSpend([tx("2026-12-01", -40), tx("2026-12-01", 10)], {}, 2026, 11, 2)).toEqual([10, 10])
+  it("takes shop refunds off", () => {
+    expect(cumulativeSpend([tx("2026-12-01", 50), tx("2026-12-02", -40)], {}, 2026, 11, 2)).toEqual([50, 10])
   })
   it("usual pace averages fully covered prior months and ends at their average total", () => {
     const txs = [tx("2026-09-01", 1), tx("2026-10-15", 300), tx("2026-11-15", 100), tx("2026-09-20", 200)]

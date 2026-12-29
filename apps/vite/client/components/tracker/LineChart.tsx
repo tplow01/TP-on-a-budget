@@ -95,7 +95,7 @@ export function LineChart({ points, estimatedBefore, reference, lines, height = 
         {active !== null ? (
           <>
             <span aria-hidden="true" className="pointer-events-none absolute top-0 h-full w-0.5 bg-foreground" style={{ left: `${(dx / W) * 100}%` }} />
-            <span aria-hidden="true" className="pointer-events-none absolute -top-2 -translate-x-1/2 rounded-lg bg-foreground px-ds-sm py-0.5 font-body text-[11px] text-card" style={{ left: `${(dx / W) * 100}%` }}>
+            <span aria-hidden="true" className="pointer-events-none absolute -top-2 -translate-x-1/2 bg-foreground px-ds-sm py-0.5 font-body text-fine text-card" style={{ left: `${(dx / W) * 100}%` }}>
               {shortDay(points[active].day)}
             </span>
           </>
@@ -103,8 +103,8 @@ export function LineChart({ points, estimatedBefore, reference, lines, height = 
         <span aria-hidden="true" className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-line bg-primary" style={{ left: `${(dx / W) * 100}%`, top: `${(dy / H) * 100}%` }} />
       </div>
       <div className="mt-ds-xs flex justify-between">
-        <span className="font-body text-[11px] text-muted-foreground">{shortDay(points[0].day)}</span>
-        <span className="font-body text-[11px] text-muted-foreground">{shortDay(points[points.length - 1].day)}</span>
+        <span className="font-body text-fine text-muted-foreground">{shortDay(points[0].day)}</span>
+        <span className="font-body text-fine text-muted-foreground">{shortDay(points[points.length - 1].day)}</span>
       </div>
     </div>
   )

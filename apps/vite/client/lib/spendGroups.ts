@@ -1,6 +1,7 @@
+import { fmt2 } from "./budget"
 import { merchantKey } from "./merchant"
 import type { LabelId } from "./labels"
-import { labelOf, monthKey, purchaseDate, type CategoryOverrides, type Txn } from "./transactions"
+import { labelOf, monthKey, purchaseDate, spendAmount, type CategoryOverrides, type Txn } from "./transactions"
 
 /** Eight spending categories, one for each colour set on the board. Every label belongs to exactly one. */
 export const SPEND_GROUPS = [
@@ -16,18 +17,24 @@ export const SPEND_GROUPS = [
 
 export type GroupId = (typeof SPEND_GROUPS)[number]["id"]
 
+export const groupOf = (label: LabelId) => SPEND_GROUPS.find((g) => (g.labels as readonly LabelId[]).includes(label))!
+
 export interface Place { key: string; name: string; total: number; rows: Txn[] }
 
 export interface GroupSummary {
   id: GroupId
   total: number
-  /** Purchases, newest first. */
+  /** Purchases and refunds, newest first. */
   rows: Txn[]
   /** Change on the month before (same days of it while the month is still running). Null if that month isn't fully synced. */
   change: number | null
 }
 
-const sum = (rows: Txn[]) => rows.reduce((s, t) => s + Number(t.amount), 0)
+/** Refunds net off purchases, so anything shown can go below zero. */
+const sum = (rows: Txn[], overrides?: CategoryOverrides) => rows.reduce((s, t) => s + spendAmount(t, overrides), 0)
+
+/** Money with a true minus sign for refunds. */
+export const signed = (n: number, format: (n: number) => string = fmt2) => (n < 0 ? `−${format(-n)}` : format(n))
 
 const prevMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number)
@@ -51,21 +58,21 @@ export function groupSummaries(txs: Txn[], month: string, now: Date, overrides?:
 
   return SPEND_GROUPS.map((group) => {
     const mine = txs.filter((t) => {
-      const label = Number(t.amount) > 0 ? labelOf(t, overrides) : null
+      const label = spendAmount(t, overrides) !== 0 ? labelOf(t, overrides) : null
       return label !== null && (group.labels as readonly LabelId[]).includes(label)
     })
     const rows = mine.filter((t) => purchaseDate(t).slice(0, 7) === month).sort((a, b) => purchaseDate(b).localeCompare(purchaseDate(a)))
     const before = mine.filter((t) => purchaseDate(t).slice(0, 7) === prev && Number(purchaseDate(t).slice(8, 10)) <= lastDay)
-    const total = sum(rows)
-    return { id: group.id, total, rows, change: prevFull ? total - sum(before) : null }
+    const total = sum(rows, overrides)
+    return { id: group.id, total, rows, change: prevFull ? total - sum(before, overrides) : null }
   })
 }
 
 /** Purchases grouped by where they were made, biggest first. */
-export function placesIn(rows: Txn[]): Place[] {
+export function placesIn(rows: Txn[], overrides?: CategoryOverrides): Place[] {
   const map = new Map<string, Txn[]>()
   for (const t of rows) map.set(merchantKey(t), [...(map.get(merchantKey(t)) ?? []), t])
   return [...map.entries()]
-    .map(([key, list]) => ({ key, name: (list[0].merchant_name || list[0].name || key).trim(), total: sum(list), rows: list }))
+    .map(([key, list]) => ({ key, name: (list[0].merchant_name || list[0].name || key).trim(), total: sum(list, overrides), rows: list }))
     .sort((a, b) => b.total - a.total)
 }

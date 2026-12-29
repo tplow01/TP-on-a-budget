@@ -38,13 +38,13 @@ export function IncomeTab({ data, initialMonth }: Props) {
 
   return (
     <div className="space-y-ds-md">
-      <section className="rounded-lg border border-line bg-card">
+      <section className=" border border-line bg-card">
         <div aria-hidden="true" className="deed-band bg-success" />
-        <h2 className="px-5 pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Came in · {monthName}</h2>
+        <h2 className="px-5 pt-5 card-title">Came in · {monthName}</h2>
         <div aria-live="polite" className="space-y-ds-sm px-5 pb-5 pt-ds-md">
-          <p className="font-display text-[44px] font-black leading-none tabular-nums">{fmt(total)}</p>
-          <p className="font-body text-[14px] text-muted-foreground">
-            {change === null ? "No earlier month to compare yet" : Math.abs(change) < 1 ? `Same as ${against}` : <><span className="font-caption">{fmt(Math.abs(change))}</span> {change > 0 ? "more" : "less"} than {against}</>}
+          <p className="font-display text-figure font-black leading-none tabular-nums">{fmt(total)}</p>
+          <p className="font-body text-row text-muted-foreground">
+            {change === null ? "No earlier month to compare yet" : Math.abs(change) < 1 ? `Same as ${against}` : `${fmt(Math.abs(change))} ${change > 0 ? "more" : "less"} than ${against}`}
           </p>
         </div>
         {months.length > 1 ? (
@@ -58,30 +58,30 @@ export function IncomeTab({ data, initialMonth }: Props) {
                 onClick={() => setPicked(m.month)}
                 className="group flex flex-col items-center gap-ds-xs"
               >
-                <span className="font-caption text-[11px] tabular-nums">{fmt(m.total)}{m.full ? "" : "*"}</span>
+                <span className="font-caption text-fine tabular-nums">{fmt(m.total)}{m.full ? "" : "*"}</span>
                 <span className="flex h-24 w-full items-end">
-                  <span className="w-full rounded-t-lg border border-line bg-muted group-aria-pressed:bg-success" style={{ height: `${Math.max(4, (m.total / max) * 100)}%` }} />
+                  <span className="w-full border border-line bg-muted group-aria-pressed:bg-success" style={{ height: `${Math.max(4, (m.total / max) * 100)}%` }} />
                 </span>
-                <span className="font-label text-[12px] text-muted-foreground group-aria-pressed:text-foreground">{nameOf(m.month, "short")}</span>
+                <span className="font-label text-caption text-muted-foreground group-aria-pressed:text-foreground">{nameOf(m.month, "short")}</span>
               </button>
             ))}
           </div>
         ) : null}
-        {months.some((m) => !m.full) ? <p className="px-5 pb-ds-md font-body text-[11px] text-muted-foreground">* only partly synced</p> : null}
+        {months.some((m) => !m.full) ? <p className="px-5 pb-ds-md font-body text-fine text-muted-foreground">* only partly synced</p> : null}
       </section>
 
-      <section className="rounded-lg border border-line bg-card">
-        <div aria-hidden="true" className="deed-band bg-[hsl(199_60%_45%)]" />
-        <h3 className="px-5 pb-ds-xs pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Where from</h3>
+      <section className=" border border-line bg-card">
+        <div aria-hidden="true" className="deed-band bg-secondary" />
+        <h2 className="px-5 pb-ds-xs pt-5 card-title">Where from</h2>
         {sources.length === 0 ? (
-          <p className="px-5 pb-5 pt-ds-sm font-body text-[14px] text-muted-foreground">Nothing came in during {monthName}.</p>
+          <p className="px-5 pb-5 pt-ds-sm font-body text-row text-muted-foreground">Nothing came in during {monthName}.</p>
         ) : (
           <ul className="divide-y divide-line-soft">
             {sources.map((g) => (
               <li key={`${g.kind}|${g.source}`} className="space-y-ds-xs px-5 py-ds-md">
                 <div className="flex items-baseline justify-between gap-ds-sm">
                   <span className="truncate font-body text-body font-bold">{g.source}</span>
-                  <span className="shrink-0 font-caption text-[15px] font-bold text-success tabular-nums">{fmt2(g.total)}</span>
+                  <span className="shrink-0 font-caption text-row font-bold text-success tabular-nums">{fmt2(g.total)}</span>
                 </div>
                 <ul>
                   {g.entries.map((e) => (

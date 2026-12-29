@@ -37,6 +37,10 @@ describe("withRules", () => {
     expect(eff[v.transaction_id]).toBeUndefined()
     expect(labelOf(v, eff)).toBe("sent_to_people")
   })
+  it("a shop paid with PayPal can carry a rule", () => {
+    const s = tx({ name: "PAYPAL *BLUE BOTTLE" })
+    expect(labelOf(s, withRules([s], {}, { "Blue Bottle": "coffee" }))).toBe("coffee")
+  })
   it("the nameless key Unknown is never ruleable or applied", () => {
     expect(isRuleable("Unknown")).toBe(false)
     expect(isRuleable("Venmo")).toBe(false)

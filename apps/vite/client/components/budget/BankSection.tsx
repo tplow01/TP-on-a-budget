@@ -7,8 +7,7 @@ import { supabase } from "../../lib/supabase"
 import { BANK_UPDATED_EVENT } from "../../lib/transactions"
 import { success } from "../../lib/haptics"
 
-const reloadOnBankUpdate = (set: (a: BankAccount[]) => void) => {
-  const load = () => void readSavedAccounts().then(set)
+const reloadOnBankUpdate = (load: () => void) => {
   window.addEventListener(BANK_UPDATED_EVENT, load)
   return () => window.removeEventListener(BANK_UPDATED_EVENT, load)
 }
@@ -28,7 +27,7 @@ import {
   type BankAccount,
 } from "../../lib/plaid"
 
-export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) => void; mfaReady: boolean }) {
+export function BankSection({ mfaReady }: { mfaReady: boolean }) {
   const [consentOpen, setConsentOpen] = useState(false)
   const [agreed, setAgreed] = useState(false)
   const [accounts, setAccounts] = useState<BankAccount[]>([])
@@ -38,14 +37,22 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const apply = useCallback(
-    (list: BankAccount[]) => {
-      setAccounts(list)
-      window.dispatchEvent(new Event(BANK_UPDATED_EVENT))
-      if (list.some((a) => a.type === "depository")) onTotal(cashTotal(list))
-    },
-    [onTotal],
-  )
+  const apply = useCallback((list: BankAccount[]) => {
+    setAccounts(list)
+    window.dispatchEvent(new Event(BANK_UPDATED_EVENT))
+  }, [])
+
+  // A failed read keeps the list we had.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const load = useCallback(() => {
+    readSavedAccounts().then(
+      (list) => {
+        setAccounts(list)
+        setLoadFailed(false)
+      },
+      () => setLoadFailed(true),
+    )
+  }, [])
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label)
@@ -60,15 +67,15 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
   }
 
   useEffect(() => {
-    void readSavedAccounts().then(setAccounts)
+    load()
     if (oauthReturn && !loadLinkToken()) {
       clearOAuthParams()
       setError("The bank sign-in expired. Tap Connect bank to try again.")
     }
-  }, [oauthReturn])
+  }, [oauthReturn, load])
 
   // Live updates pushed from the bank (via useBankLive) refresh this list too.
-  useEffect(() => reloadOnBankUpdate(setAccounts), [])
+  useEffect(() => reloadOnBankUpdate(load), [load])
 
   const { open, ready } = usePlaidLink({
     token: linkToken,
@@ -126,15 +133,21 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
   const banks = Array.from(new Map(accounts.map((a) => [a.item_id, a.institution ?? "Bank"])).entries())
 
   return (
-    <section className="rounded-lg border border-line bg-card">
+    <section className=" border border-line bg-card">
       <div aria-hidden="true" className="deed-band bg-success" />
-      <h3 className="px-5 pt-5 font-label text-[15px] font-extrabold uppercase tracking-[0.06em]">Bank accounts</h3>
+      <h3 className="px-5 pt-5 card-title">Bank accounts</h3>
 
       <div className="space-y-ds-md p-5" data-oid="a782c93308" data-oid-text-editable="false" data-oid-text-source="expression:22524e85f18e|expression:3bad8c11a5a3|expression:9345748c6d61|expression:a3358cfbca28|element:button|expression:65cc46b2018f|expression:9cb002c7b845">
+        {loadFailed ? (
+          <p className="font-body text-row font-bold leading-snug">Couldn't load your bank accounts. Check your connection and try again.</p>
+        ) : null}
+
         {accounts.length === 0 ? (
-          <p className="font-body text-[14px] leading-snug text-muted-foreground" data-oid="53c177c8a0">
-            Link a bank to fill in My money automatically from your checking and savings balances.
+          loadFailed ? null : (
+          <p className="font-body text-row leading-snug text-muted-foreground" data-oid="53c177c8a0">
+            Link a bank to see your balances and spending here.
           </p>
+          )
         ) : (
           banks.map(([itemId, institution]) => (
             <div key={itemId} className="border-b border-line-soft" data-oid="2f8e671fa8" data-oid-shared="true" data-oid-instance-targetable="true">
@@ -148,7 +161,7 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
                       void run("Disconnecting", async () => apply((await disconnectItem(itemId)).accounts))
                   }}
                   aria-label={`Disconnect ${institution}`}
-                  className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary hover:text-primary-foreground" data-oid="4d97ade7dd" data-oid-shared="true" data-oid-instance-targetable="true"
+                  className="flex size-11 items-center justify-center text-muted-foreground hover:bg-primary hover:text-primary-foreground" data-oid="4d97ade7dd" data-oid-shared="true" data-oid-instance-targetable="true"
                 >
                   <Unlink className="size-4" strokeWidth={2.5} data-oid="29f254b504" data-oid-shared="true" data-oid-instance-targetable="true" />
                 </button>
@@ -159,13 +172,13 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
                   .map((a, index) => (
                     <li key={a.account_id} data-index={index} className="flex min-h-[52px] items-center justify-between gap-ds-sm" data-oid="3f026dae71" data-oid-shared="true">
                       <div className="min-w-0" data-oid="f2ce96e0dd" data-oid-shared="true">
-                        <p className="truncate font-body text-[15px]" data-oid="5ec8e0ea69" data-oid-shared="true">{a.name}</p>
+                        <p className="truncate font-body text-row" data-oid="5ec8e0ea69" data-oid-shared="true">{a.name}</p>
                         <p className="font-body text-caption text-muted-foreground" data-oid="8ad4e2f0f2" data-oid-shared="true" data-oid-text-editable="false" data-oid-text-source="expression:488191a1de0b|expression:2de59a963564">
                           {a.subtype ?? a.type}
                           {a.mask ? ` ···${a.mask}` : ""}
                         </p>
                       </div>
-                      <p className="shrink-0 font-caption text-[15px] font-bold" data-oid="9adf72711e" data-oid-shared="true">{displayBalance(a) == null ? "—" : fmt2(displayBalance(a)!)}</p>
+                      <p className="shrink-0 font-caption text-row font-bold tabular-nums" data-oid="9adf72711e" data-oid-shared="true">{displayBalance(a) == null ? "—" : fmt2(displayBalance(a)!)}</p>
                     </li>
                   ))}
               </ul>
@@ -175,12 +188,12 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
 
         {accounts.length > 0 ? (
           <p className="font-body text-caption text-muted-foreground" data-oid="4612470860" data-oid-text-editable="false" data-oid-text-source="text|expression:4bd3c7ae7011|text">
-            Checking + savings total <span className="font-caption">{fmt2(cashTotal(accounts))}</span> — used as My money.
+            Checking + savings total {fmt2(cashTotal(accounts))}
           </p>
         ) : null}
 
         {!mfaReady ? (
-          <p className="font-body text-[14px] font-bold leading-snug" data-oid="373417fbb1">
+          <p className="font-body text-row font-bold leading-snug" data-oid="373417fbb1">
             Turn on two-step verification above before connecting a bank. It keeps your bank data safe if your email is ever compromised.
           </p>
         ) : null}
@@ -188,12 +201,12 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
         {consentOpen ? (
           <div className="space-y-ds-sm border-t border-line-soft pt-ds-md" data-oid="e72f1d938c">
             <h4 className="font-label text-label" data-oid="ef4c562038">Before you connect</h4>
-            <ul className="list-disc space-y-ds-xs pl-ds-lg font-body text-[14px] leading-snug" data-oid="11e74cb19e">
+            <ul className="list-disc space-y-ds-xs pl-ds-lg font-body text-row leading-snug" data-oid="11e74cb19e">
               <li data-oid="0dc150b128">We use Plaid to connect to your bank. Your bank login goes to Plaid and your bank, never to this app.</li>
               <li data-oid="711ed2d625">We'll store account names, the last 4 digits, balances and transactions to show your budget.</li>
               <li data-oid="8502ed2d88">We don't sell or share it. Disconnect any time to delete it.</li>
             </ul>
-            <label className="flex min-h-[44px] items-start gap-ds-sm font-body text-[14px] leading-snug" data-oid="c20839ccd1">
+            <label className="flex min-h-[44px] items-start gap-ds-sm font-body text-row leading-snug" data-oid="c20839ccd1">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-[var(--primary)]" data-oid="c86528639a" />
               <span data-oid="1ca4c7b2fd">
                 I agree to the{" "}
@@ -225,7 +238,7 @@ export function BankSection({ onTotal, mfaReady }: { onTotal: (total: number) =>
           </button>
         ) : null}
 
-        {error ? <p className="rounded-lg bg-primary px-ds-sm py-ds-xs font-body text-[14px] text-primary-foreground" data-oid="5fe26bb5ad">{error}</p> : null}
+        {error ? <p className=" bg-primary px-ds-sm py-ds-xs font-body text-row text-primary-foreground" data-oid="5fe26bb5ad">{error}</p> : null}
       </div>
     </section>
   )

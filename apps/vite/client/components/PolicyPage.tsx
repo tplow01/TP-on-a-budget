@@ -11,7 +11,7 @@ export function PolicyPage({ title, updated, children }: { title: string; update
           <ArrowLeft className="size-4" strokeWidth={3} data-oid="ead79fc2c7" data-oid-callsite-deletable="true" data-oid-callsite-editable="true" />
           Back to budget
         </Link>
-        <article className="mt-ds-md rounded-lg border border-line bg-card" data-oid="9cba195e86" data-oid-callsite-deletable="true" data-oid-callsite-editable="true">
+        <article className="mt-ds-md border border-line bg-card" data-oid="9cba195e86" data-oid-callsite-deletable="true" data-oid-callsite-editable="true">
           <div aria-hidden="true" className="deed-band bg-primary" />
           <div className="px-5 pt-5" data-oid="4ace210a02" data-oid-callsite-deletable="true" data-oid-callsite-editable="true">
             <h1 className="font-heading text-heading font-extrabold uppercase" data-oid="a5ab94582b" data-oid-callsite-deletable="true" data-oid-callsite-editable="true">{title}</h1>

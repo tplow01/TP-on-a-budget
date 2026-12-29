@@ -90,9 +90,19 @@ describe("detectRecurring", () => {
   it.each([24, 36])("does not treat a %i-day gap as monthly", (gap) => {
     expect(detectRecurring(pair("Gap", gap), undefined, NOW).recurring).toHaveLength(0)
   })
-  it("accepts amounts at exactly +/-15% of the mean", () => {
+  it("accepts amounts at exactly +/-15% of the mean once there are three", () => {
     // mean 100, deviations exactly 15
-    expect(detectRecurring(pair("Edge", 30, 85, 115), undefined, NOW).recurring).toHaveLength(1)
+    const third = tx({ ...food, merchant_name: "Edge", amount: 100, date: "2026-09-10" })
+    expect(detectRecurring([third, ...pair("Edge", 30, 85, 115)], undefined, NOW).recurring).toHaveLength(1)
+  })
+  it("needs two monthly charges to match within 1%", () => {
+    expect(detectRecurring(pair("Dinner", 30, 180, 190), undefined, NOW).recurring).toHaveLength(0)
+    expect(detectRecurring(pair("Sub", 30, 100, 100.9), undefined, NOW).recurring).toHaveLength(1)
+  })
+  it.each([["2026-12-01", "2027-01-01"], ["2027-01-31", "2027-02-28"]])("expects the month after %s on %s", (last, next) => {
+    const first = new Date(Date.parse(last) - 30 * 86400000).toISOString().slice(0, 10)
+    const txs = [first, last].map((date) => tx({ ...food, merchant_name: "Rent", amount: 900, date }))
+    expect(detectRecurring(txs, undefined, new Date(`${last}T12:00:00`)).recurring[0].nextExpected).toBe(next)
   })
   it("excludes a recurring credit-card-payment merchant from both lists", () => {
     const card = { pfc_primary: "LOAN_PAYMENTS", pfc_detailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" }

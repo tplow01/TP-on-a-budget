@@ -2,11 +2,11 @@ import type { ReactNode } from "react"
 
 /** Placeholder cards shaped like the real content, with one spoken status for screen readers. */
 
-const Bone = ({ className }: { className: string }) => <div className={`animate-pulse rounded-sm bg-muted motion-reduce:animate-none ${className}`} />
+const Bone = ({ className }: { className: string }) => <div className={`animate-pulse bg-muted motion-reduce:animate-none ${className}`} />
 
 function Card({ band, children }: { band: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-card">
+    <div className=" border border-line bg-card">
       <div className={`deed-band ${band}`} />
       <div className="px-5 pt-5">
         <Bone className="h-4 w-28" />
@@ -104,6 +104,6 @@ export const SpendSkeleton = () => (
 export const IncomeSkeleton = () => (
   <Status label="Loading transactions…">
     <HeadlineCard band="bg-success" />
-    <ListCard band="bg-[hsl(199_60%_45%)]" />
+    <ListCard band="bg-secondary" />
   </Status>
 )
